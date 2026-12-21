@@ -18,7 +18,7 @@ export const playerBar = {
   'playerBar.tableDrawingOff': 'Stop drawing on the player window',
   'playerBar.tableDrawingNeedsTouch': 'Drawing on the player window needs Touch moves tokens',
   'playerBar.freezeTrueScale': 'With TrueScale on, pin the players on the frame on your map',
-  'playerBar.takeBack': 'Take back the handout',
+  'playerBar.takeBack': 'Dismiss handout',
   'playerBar.openHint': 'Show the presented scene on a screen at the table too',
   'playerBar.freezeOnline': "Online players can't move their tokens while paused",
   'playerBar.playMode': 'Play mode',

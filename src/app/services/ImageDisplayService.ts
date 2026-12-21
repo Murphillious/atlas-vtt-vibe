@@ -63,12 +63,18 @@ export class ImageDisplayService {
   /** Of the class, not of one service: whoever listens may have come before the service was made. */
   private static readonly shownListeners = new Set<() => void>();
   private stopFollowingDocuments: (() => void) | null = null;
+  private readonly stopFollowingWindow: () => void;
 
   constructor(app: App) {
     this.app = app;
     ImageDisplayService.instance = this;
     this.boundHandleContextMenu = this.handleContextMenu.bind(this);
     this.boundStoreContextMenuTarget = (e: MouseEvent): void => { this.lastContextMenuTarget = e.target as HTMLElement; };
+    // A player window that goes, however it goes, takes the image it showed: quietly, as the bar's own take-back does,
+    // and only here, since an online table shows its players the image on its own (`ImageTakeover`).
+    this.stopFollowingWindow = playerWindowStore.subscribe((state, previous) => {
+      if (previous.isOpen && !state.isOpen) this.disposeImageDisplay();
+    });
   }
 
   public static getInstance(): ImageDisplayService | null {
@@ -500,6 +506,7 @@ export class ImageDisplayService {
    * Destroy the service
    */
   public destroy(): void {
+    this.stopFollowingWindow();
     this.disposeImageDisplay();
 
     this.stopFollowingDocuments?.();

@@ -20,7 +20,7 @@ current in the Campaign Vault, and how to get back when an update goes wrong.
 | Piece | Where its code lives | How it reaches the vault | Who updates it |
 | --- | --- | --- | --- |
 | Atlas Vibe | fork `Murphillious/atlas-vtt-vibe`, branch `feature/player-window-touch` | built here, three files copied by hand | Claude, when you ask |
-| Advanced Token Manager | `honestgoblin/advanced-token-manager`, releases | BRAT, checks at every Obsidian start | BRAT, by itself |
+| Advanced Token Manager | `honestgoblin/advanced-token-manager`, releases | Obsidian's community plugins | you, with its Update button |
 | Maps, tokens, settings | the vault (`atlas-vtt/`, about 930 MB) | Obsidian Sync and File recovery | you |
 
 The two pieces do not depend on each other's code. ATM writes token files in Atlas' own
@@ -36,7 +36,7 @@ build older or newer than the Campaign Vault's.
 
 - Atlas: the same three files, copied to `.obsidian/plugins/atlas-vtt/`.
 - ATM: `npm run build` in `~/advanced-token-manager`, then `main.js`, `manifest.json` and
-  `styles.css` copied to `.obsidian/plugins/advanced-token-manager/`. No BRAT here, so a
+  `styles.css` copied to `.obsidian/plugins/advanced-token-manager/`. It is copied in by hand here, so a
   change can be tried before it is pushed or released.
 
 ## Rules that keep it stable
@@ -52,7 +52,7 @@ build older or newer than the Campaign Vault's.
    never the `-beta` ones.
 4. **Not on a game day.** Update at least a day before a session, and try the board once.
 5. **ATM changes go through a release.** A fix to ATM is a new version number on GitHub;
-   BRAT brings it in. Nothing is copied into the vault's ATM folder by hand.
+   Obsidian's community plugins bring it in. Nothing is copied into the vault's ATM folder by hand.
 
 ## Updating Atlas (each stable release, or several at once)
 
@@ -90,8 +90,9 @@ would need a release on the fork for every version.
 ## Updating ATM
 
 A change is built and tried in the sandbox first, then pushed and released. In the
-Campaign Vault, BRAT installs the newest release at Obsidian's next start (0.1.2 is published; the vault
-still holds 0.1.1 until then). After an Atlas update, the ATM step of the smoke test above
+Campaign Vault, ATM is installed from Obsidian's community plugins: Settings → Community
+plugins → "Check for updates" offers a new release, and you update ATM alone there (never
+Atlas, and not with "Update all"). After an Atlas update, the ATM step of the smoke test above
 is the check that Atlas still reads ATM's token files.
 
 ## Going back
@@ -103,7 +104,9 @@ is the check that Atlas still reads ATM's token files.
 - **Obsidian replaced Atlas with the official build:** ask Claude to reinstall the touch
   build of the same or a newer version. Your settings survive; the switch may need
   turning on again.
-- **ATM:** in BRAT, choose the previous version for the plugin.
+- **ATM:** Obsidian's plugin list installs only the newest version. To go back, download
+  the three files of the earlier release from ATM's GitHub releases into the vault's
+  `advanced-token-manager` folder; the next published fix then replaces them.
 
 ## Housekeeping
 

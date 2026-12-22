@@ -3,7 +3,7 @@ import type { App, Plugin } from 'obsidian';
 import { API_READY_EVENT, API_UNLOAD_EVENT, createAtlasApi, registerAtlasApi } from '../../src/app/api/atlasApi';
 import type { AtlasApi } from '../../src/app/api/apiTypes';
 import { API_VERSION } from '../../src/app/api/apiVersion';
-import { appearanceSettings, tokenOverlays } from '../../src/app/api/extensionPoints';
+import { appearanceSettings, tokenLooks, tokenOverlays } from '../../src/app/api/extensionPoints';
 import { serializeTemplate } from '../../src/app/statblocks/format/templateFormat';
 import { TemplateLibrary } from '../../src/app/statblocks/library/TemplateLibrary';
 import { TEMPLATE_FORMAT } from '../../src/app/statblocks/model/templateTypes';
@@ -14,6 +14,7 @@ afterEach(() => {
   appearanceSettings.clear();
   tokenOverlays.clear();
   for (const app of apps.splice(0)) TemplateLibrary.release(app);
+  tokenLooks.clear();
 });
 
 it('adds what another plugin hands in until it takes it back, and ignores what is not one', () => {
@@ -35,7 +36,7 @@ it('adds what another plugin hands in until it takes it back, and ignores what i
   removeSetting();
   expect(appearanceSettings.list()).toEqual([]);
   expect(Object.isFrozen(api) && Object.isFrozen(api.tokens) && Object.isFrozen(api.statblocks) && Object.isFrozen(api.collections) && Object.isFrozen(api.libraryTokens) && Object.isFrozen(api.assetManager) && Object.isFrozen(api.views)).toBe(true);
-  expect(api.apiVersion).toEqual({ major: 0, minor: 4 });
+  expect(api.apiVersion).toEqual({ major: 0, minor: 5 });
   expect(api.apiVersion).toBe(API_VERSION);
 });
 
@@ -110,4 +111,31 @@ it('never announces an API Atlas took away before the layout was ready', () => {
   atlas.layoutReady();
   expect(atlas.trigger.mock.calls).toEqual([[API_UNLOAD_EVENT, api]]);
   expect(atlas.plugin.api).toBeUndefined();
+});
+
+it('keeps a look until its plugin takes it back, and tells the map when the plugin says its answers changed', () => {
+  const app = { workspace: { on: () => ({}), offref: () => undefined } } as never;
+  const api = createAtlasApi(app, () => app, '1.0.0');
+  const source = (): null => null;
+  let told = 0;
+  const stop = tokenLooks.subscribe(() => { told += 1; });
+  const look = api.tokens.addLook(source);
+  expect(tokenLooks.list()).toEqual([source]);
+  expect(told).toBe(1);
+  look.refresh();
+  expect(told).toBe(2);
+  look.remove();
+  look.remove();
+  expect(tokenLooks.list()).toEqual([]);
+  expect(told).toBe(3);
+  // A look taken back has nothing left to refresh.
+  look.refresh();
+  expect(told).toBe(3);
+
+  const none = api.tokens.addLook('not a source' as never);
+  none.refresh();
+  none.remove();
+  expect(tokenLooks.list()).toEqual([]);
+  expect(told).toBe(3);
+  stop();
 });

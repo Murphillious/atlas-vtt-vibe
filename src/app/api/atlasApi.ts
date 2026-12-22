@@ -12,11 +12,11 @@ import { gameSystemSummaries } from './apiGameSystems';
 import { createMap } from './apiMaps';
 import { tokenRing } from './apiTokenRing';
 import { createToken, listTokens, removeTokens, updateToken } from './apiTokens';
-import type { AssetManagerShow, AssetManagerTabId, AtlasApi, BookProvider, BookSummary, CollectionSummary, DiceRollOptions, GameSystemSummary, Remove, SettingMount, TemplateSummary, TokenOverlay } from './apiTypes';
+import type { AssetManagerShow, AssetManagerTabId, AtlasApi, BookProvider, BookSummary, CollectionSummary, DiceRollOptions, GameSystemSummary, Remove, SettingMount, TemplateSummary, TokenLooks, TokenLookSource, TokenOverlay } from './apiTypes';
 import { AtlasUnloaded, type Running } from './apiRunning';
 import { API_VERSION } from './apiVersion';
 import { rollPieces } from '../tools/textRolls';
-import { appearanceSettings, tokenOverlays } from './extensionPoints';
+import { appearanceSettings, tokenLooks, tokenOverlays } from './extensionPoints';
 import { INERT_SHEET, releaseStatblockSheets, showStatblockSheet } from './statblockSheet';
 import { createTokenAccess, releaseMapWatches } from './tokenAccess';
 import { overlayHost, releaseOverlayHosts, type OpenStartPage } from './viewOverlay';
@@ -97,6 +97,10 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
         const read = readOverlay(overlay);
         return read ? tokenOverlays.add(read) : nothing;
       },
+      addLook: (source: TokenLookSource): TokenLooks => {
+        const remove = typeof source === 'function' ? tokenLooks.add(source) : nothing;
+        return Object.freeze({ remove, refresh: () => { if (tokenLooks.list().includes(source)) tokenLooks.changed(); } });
+      },
       list: tokenAccess.list,
       cellSize: tokenAccess.cellSize,
       onChange: tokenAccess.onChange,
@@ -168,6 +172,7 @@ export function registerAtlasApi(plugin: Plugin & { api?: AtlasApi | undefined }
     releaseHandoutWatches();
     appearanceSettings.clear();
     tokenOverlays.clear();
+    tokenLooks.clear();
     bookProvider.clear();
     BookStore.release(app);
     plugin.api = undefined;

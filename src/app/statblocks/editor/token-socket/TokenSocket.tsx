@@ -8,6 +8,7 @@ import { LabelTooltip } from '../../../packages/components/primitives/tooltip';
 import { TokenPortrait } from '../../../packages/components/shared/TokenPortrait';
 import { useKeepInView } from '../../../packages/components/primitives/useKeepInView';
 import type { ImageBlock } from '../../model/templateTypes';
+import { ArtPortrait } from '../../render/blocks/ImageView';
 import { valueText } from '../../values/valueText';
 import { usePaneEdit } from '../statblock-pane/paneEditContext';
 import { useHostArt } from '../values-sheet/sheetArt';
@@ -133,7 +134,7 @@ export function TokenSocket({ block, art }: TokenSocketProps): React.JSX.Element
     const named = valueText(pane.read(field).value) !== '';
     // A portrait is the card's own drawing, which shows a linked token's art too where the note's cannot be shown.
     const shown = block.shape === 'token' && src
-      ? <TokenPortrait className="atlas-sb-token-image" src={src} alt="" showRing={sink.framed?.showRing !== false} />
+      ? <ArtPortrait src={src} alt="" token={sink.framed ?? null} />
       : art;
     return (
       <PanelSocket

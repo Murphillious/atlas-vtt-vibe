@@ -3,7 +3,7 @@ import type { App, Plugin } from 'obsidian';
 import { API_READY_EVENT, API_UNLOAD_EVENT, createAtlasApi, registerAtlasApi } from '../../src/app/api/atlasApi';
 import type { AtlasApi } from '../../src/app/api/apiTypes';
 import { API_VERSION } from '../../src/app/api/apiVersion';
-import { appearanceSettings, tokenLooks, tokenOverlays } from '../../src/app/api/extensionPoints';
+import { appearanceSettings, tokenLooks, tokenMenuItems, tokenOverlays } from '../../src/app/api/extensionPoints';
 import { serializeTemplate } from '../../src/app/statblocks/format/templateFormat';
 import { TemplateLibrary } from '../../src/app/statblocks/library/TemplateLibrary';
 import { TEMPLATE_FORMAT } from '../../src/app/statblocks/model/templateTypes';
@@ -15,6 +15,7 @@ afterEach(() => {
   tokenOverlays.clear();
   for (const app of apps.splice(0)) TemplateLibrary.release(app);
   tokenLooks.clear();
+  tokenMenuItems.clear();
 });
 
 it('adds what another plugin hands in until it takes it back, and ignores what is not one', () => {
@@ -36,7 +37,7 @@ it('adds what another plugin hands in until it takes it back, and ignores what i
   removeSetting();
   expect(appearanceSettings.list()).toEqual([]);
   expect(Object.isFrozen(api) && Object.isFrozen(api.tokens) && Object.isFrozen(api.statblocks) && Object.isFrozen(api.collections) && Object.isFrozen(api.libraryTokens) && Object.isFrozen(api.assetManager) && Object.isFrozen(api.views)).toBe(true);
-  expect(api.apiVersion).toEqual({ major: 0, minor: 5 });
+  expect(api.apiVersion).toEqual({ major: 0, minor: 6 });
   expect(api.apiVersion).toBe(API_VERSION);
 });
 
@@ -138,4 +139,21 @@ it('keeps a look until its plugin takes it back, and tells the map when the plug
   expect(tokenLooks.list()).toEqual([]);
   expect(told).toBe(3);
   stop();
+});
+
+it('keeps a token menu row until its plugin takes it back, and ignores what is not one', () => {
+  const app = { workspace: { on: () => ({}), offref: () => undefined } } as never;
+  const api = createAtlasApi(app, () => app, '1.0.0');
+  const onClick = (): void => undefined;
+  const remove = api.tokens.addMenuItem({ title: 'Frame this token', icon: 'frame', onClick });
+  expect(tokenMenuItems.list()).toEqual([{ title: 'Frame this token', icon: 'frame', onClick }]);
+  expect(Object.isFrozen(tokenMenuItems.list()[0])).toBe(true);
+  remove();
+  expect(tokenMenuItems.list()).toEqual([]);
+
+  // A row without an icon keeps the icon's room; one without words or without anything to do is none.
+  api.tokens.addMenuItem({ title: 'Plain', onClick });
+  expect(tokenMenuItems.list()).toEqual([{ title: 'Plain', onClick }]);
+  for (const bad of [null, { title: ' ', onClick }, { title: 'No click' }, { title: 7, onClick }]) api.tokens.addMenuItem(bad as never)();
+  expect(tokenMenuItems.list()).toHaveLength(1);
 });

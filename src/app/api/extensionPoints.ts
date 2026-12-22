@@ -1,4 +1,4 @@
-import type { SettingMount, TokenLookSource, TokenOverlay } from './apiTypes';
+import type { SettingMount, TokenLookSource, TokenMenuItem, TokenOverlay } from './apiTypes';
 
 /** What other plugins added to one part of Atlas, in the order they added it; a new array on every change. */
 export class Extensions<T> {
@@ -49,3 +49,5 @@ export const appearanceSettings = new Extensions<SettingMount>();
 export const tokenOverlays = new Extensions<TokenOverlay>();
 /** What other plugins draw on single tokens. */
 export const tokenLooks = new Extensions<TokenLookSource>();
+/** Rows other plugins added to the menu of a token on the map. */
+export const tokenMenuItems = new Extensions<TokenMenuItem>();

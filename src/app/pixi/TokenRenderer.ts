@@ -30,7 +30,8 @@ import { EventEmitter } from '../utils/typedEmitter';
 import { AssetValidationService } from '../services/AssetValidationService';
 import { TokenStatblockLinkService } from '../services/TokenStatblockLinkService';
 import { SpriteFactory } from './token-renderer/SpriteFactory';
-import { computeTokenPixelSize, tokenBounds } from './token-renderer/tokenSizing';
+import { computeTokenPixelSize } from './token-renderer/tokenSizing';
+import { tokenHit } from './token-renderer/tokenHit';
 import { TextureCache } from './token-renderer/TextureCache';
 import type { ArtHold } from './token-renderer/art/artHold';
 import { ArtUploads } from './token-renderer/artUploads';
@@ -332,7 +333,7 @@ export class TokenRenderer {
     this.movement = movement;
     const tokenVisible = (id: string): boolean => this.tokenSprites[id]?.visible ?? false;
     const dragDistanceShown = (): boolean => showsDragDistance(SettingsService.forApp(this.obsApp)?.get('dragDistance') ?? DEFAULT_DRAG_DISTANCE, this.store.getState().initiative.isActive);
-    const rulerOf = (keyWaypoints: boolean): DragRuler => new DragRuler(new DragRulerView(this.viewport, this.tokenContainer), this.gridSystem, this.store, this.collectionSync.measurement, tokenVisible, dragDistanceShown, movement, keyWaypoints);
+    const rulerOf = (keyWaypoints: boolean): DragRuler => new DragRuler(new DragRulerView(this.viewport, this.tokenContainer, () => this.pile.floorCount), this.gridSystem, this.store, this.collectionSync.measurement, tokenVisible, dragDistanceShown, movement, keyWaypoints);
     this.dragRuler = rulerOf(true);
     this.tableDragRulers = new TableDragRulers(() => rulerOf(false), this.store);
     this.interactionController.setDragRuler(this.dragRuler);
@@ -1604,7 +1605,7 @@ export class TokenRenderer {
     this.interactionController.setMapSize(read);
   }
 
-  /** Circle-collision hit test against the visible token sprites drawn at the point; in a pile the token drawn on top wins. */
+  /** Hit test (`tokenHit`) against the visible token sprites drawn at the point; in a pile the token drawn on top wins. */
   public hitTestTokens(worldX: number, worldY: number): string | null {
     const tokens = mapTokens(levelObjects(this.store.getState()));
     const gridSize = this.gridSystem.getOptions().size;
@@ -1619,10 +1620,7 @@ export class TokenRenderer {
       const token = tokens[id];
       if (!token) continue;
 
-      const { x, y } = tokenGroup.position;
-      const { radius } = tokenBounds({ x, y, size: token.size }, gridSize);
-      const [dx, dy] = [worldX - x, worldY - y];
-      if (dx * dx + dy * dy > radius * radius) continue;
+      if (!tokenHit(token, tokenGroup, gridSize, worldX, worldY)) continue;
 
       const index = drawOrder.indexOf(tokenGroup);
       if (index >= topIndex) {

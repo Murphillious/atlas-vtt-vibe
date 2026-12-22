@@ -106,6 +106,46 @@ describe('the token half of the companion API', () => {
     expect(store.getState().objects.tokens[ids[1]!]).toMatchObject({ x: 300, y: 310 });
   });
 
+  it('says how each token faces, how large it is and which library token it came from', () => {
+    const { store } = sceneWithTokens();
+    const [ship, plain] = store.getState().addTokens([
+      { x: 0, y: 0, imagePath: 'art/ship.png', assetId: 'ship', size: 15.5, rotation: 90, showRing: false },
+      { x: 0, y: 0, imagePath: 'art/crate.png' },
+    ]) as [string, string];
+    const listed = createTokenAccess(app).list();
+    expect(listed.find((each) => each.id === ship)).toMatchObject({ rotation: 90, size: 15.5, assetId: 'ship', floor: false });
+    const crate = listed.find((each) => each.id === plain)!;
+    expect(crate).toMatchObject({ rotation: 0, size: 1, floor: false });
+    expect('assetId' in crate).toBe(false);
+  });
+
+  it('turns a token a move gives a rotation, in the same undo step, and leaves the facing of one it gives none', () => {
+    const { store, history, ids } = sceneWithTokens();
+    const [turned, kept] = ids as [string, string];
+    store.getState().updateTokens([{ id: kept, changes: { rotation: 45 } }]);
+    const steps = history().pastStates.length;
+    createTokenAccess(app).place([{ id: turned, x: 1, y: 2, rotation: -90 }, { id: kept, x: 3, y: 4 }]);
+    expect(store.getState().objects.tokens[turned]).toMatchObject({ x: 1, y: 2, rotation: 270 });
+    expect(store.getState().objects.tokens[kept]).toMatchObject({ x: 3, y: 4, rotation: 45 });
+    expect(history().pastStates.length).toBe(steps + 1);
+  });
+
+  it('lays a token on the floor and takes it back, each as one undo step, and says so in the list', () => {
+    const { store, history, ids } = sceneWithTokens();
+    const [ship] = ids as [string];
+    const access = createTokenAccess(app);
+    const steps = history().pastStates.length;
+    access.setFloor([ship, 'no-such-token'], true);
+    expect(store.getState().objects.tokens[ship]!.floor).toBe(true);
+    expect(access.list().find((each) => each.id === ship)!.floor).toBe(true);
+    expect(history().pastStates.length).toBe(steps + 1);
+    access.setFloor([ship], true);
+    expect(history().pastStates.length).toBe(steps + 1);
+    access.setFloor([ship], false);
+    expect(store.getState().objects.tokens[ship]!.floor).toBeUndefined();
+    expect(access.list().find((each) => each.id === ship)!.floor).toBe(false);
+  });
+
   it('leaves out an id that names a property every object has, writing nothing onto them', () => {
     const { store, ids } = sceneWithTokens();
     try {

@@ -47,7 +47,7 @@ function fakeView(): FakeView & { destroy: ReturnType<typeof vi.fn> } {
 }
 
 /** A ruler for the token `t1`, by default one that sees. */
-function makeRuler(token: { isHidden?: boolean; speed?: number; vision?: { enabled: boolean }; side?: string } = {}, shown: () => boolean = () => true, options: RulerOptions = {}): { ruler: DragRuler; view: FakeView } {
+function makeRuler(token: { isHidden?: boolean; speed?: number; vision?: { enabled: boolean }; side?: string; floor?: true } = {}, shown: () => boolean = () => true, options: RulerOptions = {}): { ruler: DragRuler; view: FakeView } {
   const view = fakeView();
   const gridSystem = {
     getOptions: () => ({ type: 'square', size: CELL, offsetX: 0, offsetY: 0 }),
@@ -74,6 +74,14 @@ const pressSpace = (init: KeyboardEventInit = {}): KeyboardEvent => {
 };
 
 describe('DragRuler', () => {
+  it('keeps the label beside the line for a token on the floor, whose circle is far wider than the ship or cart it shows', () => {
+    const { ruler, view } = makeRuler({ floor: true });
+    ruler.begin('t1', { x: 40, y: 30 });
+    ruler.update({ x: 3 * CELL + 50, y: 20 });
+    expect(view.draw).toHaveBeenLastCalledWith([center(0, 0), { x: 3 * CELL + 50, y: 20 }], '15ft', 0, CELL);
+    ruler.end();
+  });
+
   it('measures from the snapped start to the cell the token would land in, and draws its end under the token', () => {
     const { ruler, view } = makeRuler();
     ruler.begin('t1', { x: 40, y: 30 });

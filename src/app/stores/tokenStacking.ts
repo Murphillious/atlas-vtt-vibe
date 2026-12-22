@@ -7,14 +7,17 @@ import type { KeptMeasure } from '../measure/measureTypes';
 import type { LevelLink, LevelSurface } from '../types/sceneLevelTypes';
 
 const layerOf = (token: TokenEntity): number => token.layer ?? 0;
+const bandOf = (token: TokenEntity): number => (token.floor ? 0 : 1);
 
 /**
- * Each token's place in the pile, 0 at the bottom: by `layer`, tokens of one layer in the order the
- * map lists them. A token's art and everything it shows around itself take this place, so a pile
- * looks the same however its art arrived.
+ * Each token's place in the pile, 0 at the bottom: tokens on the floor (`floor`) under all others,
+ * then by `layer`, tokens of one layer in the order the map lists them. A token's art and everything
+ * it shows around itself take this place, so a pile looks the same however its art arrived. `layer`
+ * is written for a floor token as for any other, and orders it among the floor tokens only, so no
+ * press or drop brings a ship over its crew.
  */
 export function pilePlaces(tokens: Readonly<Record<string, TokenEntity>>): Map<string, number> {
-  const pile = Object.values(tokens).sort((a, b) => layerOf(a) - layerOf(b));
+  const pile = Object.values(tokens).sort((a, b) => bandOf(a) - bandOf(b) || layerOf(a) - layerOf(b));
   return new Map(pile.map((token, place) => [token.id, place]));
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeTokenPixelSize, resizedTokenSize, tokenDiameterInCells, tokenSizeFromCreatureSize } from '../../src/app/pixi/token-renderer/tokenSizing';
+import { computeTokenPixelSize, resizedTokenSize, tokenDiameterInCells, tokenHandleScale, tokenSizeFromCreatureSize, tokenUIScale } from '../../src/app/pixi/token-renderer/tokenSizing';
 import { TOKEN_SIZE_OPTIONS } from '../../src/app/pixi/token-renderer/tokenSizeOptions';
 
 describe('token size options', () => {
@@ -35,5 +35,17 @@ describe('token size options', () => {
     expect(resizedTokenSize(1, -100)).toBe(0.75);
     expect(resizedTokenSize(1, 100)).toBe(5);
     expect(resizedTokenSize(0.875, 0)).toBe(0.875);
+  });
+});
+
+describe('the scale of a token\'s handles', () => {
+  it('follows the token, whatever its size', () => {
+    for (const size of [0.75, 1, 2, 5, 16]) expect(tokenHandleScale(70, size)).toBe(tokenUIScale(computeTokenPixelSize(70, size)));
+  });
+
+  it('stops growing at a Huge creature\'s for a token on the floor, so a ship\'s handles do not cover its deck', () => {
+    expect(tokenHandleScale(70, 1, true)).toBe(tokenHandleScale(70, 1));
+    expect(tokenHandleScale(70, 2, true)).toBe(tokenHandleScale(70, 2));
+    expect(tokenHandleScale(70, 16, true)).toBe(tokenHandleScale(70, 2));
   });
 });

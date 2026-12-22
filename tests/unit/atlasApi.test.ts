@@ -35,7 +35,7 @@ it('adds what another plugin hands in until it takes it back, and ignores what i
   removeSetting();
   expect(appearanceSettings.list()).toEqual([]);
   expect(Object.isFrozen(api) && Object.isFrozen(api.tokens) && Object.isFrozen(api.statblocks) && Object.isFrozen(api.collections) && Object.isFrozen(api.libraryTokens) && Object.isFrozen(api.assetManager) && Object.isFrozen(api.views)).toBe(true);
-  expect(api.apiVersion).toEqual({ major: 0, minor: 3 });
+  expect(api.apiVersion).toEqual({ major: 0, minor: 4 });
   expect(api.apiVersion).toBe(API_VERSION);
 });
 

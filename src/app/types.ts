@@ -104,6 +104,11 @@ export interface BaseToken extends OnOneLevel {
   /** Instance number for distinguishing multiple tokens of the same type (same imagePath) */
   instanceNumber?: number;
   /**
+   * Lies on the floor (`stores/tokenStacking.ts`): under every token that does not, whatever is pressed or put
+   * down, and pressed only where its art is. A ship, a cart, a rug. `undefined` clears it when patched.
+   */
+  floor?: true | undefined;
+  /**
    * A combatant kept beside the map (`tokens/offMap.ts`): in the scene and the initiative tracker,
    * never drawn, seen, lit or shared on the map. Its place lies left of the map image, where an
    * older version, which draws it, shows it off to the side. `undefined` clears it when patched.

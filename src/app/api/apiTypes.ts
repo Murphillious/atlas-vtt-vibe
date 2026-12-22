@@ -65,6 +65,14 @@ export interface TokenHandle {
   /** World pixels, as tokens are stored. `cellSize` turns them into cells. */
   readonly x: number;
   readonly y: number;
+  /** The way it faces, in degrees from 0 below 360: 0 is its art as drawn, 90 a quarter turn clockwise. */
+  readonly rotation: number;
+  /** Its size as Atlas stores it: 1 is one cell, and a size `n` spans `2n - 1` cells. Art shown whole (no ring) fits its longer side to that span. */
+  readonly size: number;
+  /** The id of the library token it was placed from; unset on a token placed before tokens carried it. */
+  readonly assetId?: string;
+  /** Whether it lies on the floor (`tokens.setFloor`). */
+  readonly floor: boolean;
 }
 
 /** Where a companion puts a token. */
@@ -72,6 +80,8 @@ export interface TokenMove {
   readonly id: string;
   readonly x: number;
   readonly y: number;
+  /** The way it faces once it is there, in degrees; left out, it keeps its facing. */
+  readonly rotation?: number;
 }
 
 /** How a move is recorded. */
@@ -120,6 +130,13 @@ export interface AtlasApi {
     readonly onChange: (listener: () => void) => Remove;
     /** Moves tokens together, so several that moved at once arrive at once; a token `tokens` does not list stays where it is. */
     readonly place: (moves: readonly TokenMove[], options?: PlaceOptions) => void;
+    /**
+     * Lays tokens on the floor (`floor` true) or takes them back among the others. A token on the floor lies under
+     * every token that is not, whatever is pressed, dragged or put down, and is pressed only where its art is: a
+     * ship, a cart, a rug, on which other tokens stand. The scene keeps it, as one undo step. An id `tokens` does
+     * not list is skipped.
+     */
+    readonly setFloor: (ids: readonly string[], floor: boolean) => void;
   };
   readonly statblocks: {
     /** The library's templates, built-ins first, then the vault's by name; only built-ins until the library has read the vault. */

@@ -34,6 +34,10 @@ function handlesOf(store: ViewAtlasStore | null): readonly TokenHandle[] {
     name: nameOf(token),
     x: token.x,
     y: token.y,
+    rotation: token.rotation ?? 0,
+    size: token.size ?? 1,
+    ...(token.assetId === undefined ? {} : { assetId: token.assetId }),
+    floor: token.floor === true,
   }));
 }
 
@@ -43,16 +47,24 @@ function handlesOf(store: ViewAtlasStore | null): readonly TokenHandle[] {
  * reading positions off hardware can produce either while it is starting up or
  * losing sight of something, and neither should reach the store.
  */
-function usableMoves(store: ViewAtlasStore, moves: readonly TokenMove[]): { id: string; x: number; y: number }[] {
+function usableMoves(store: ViewAtlasStore, moves: readonly TokenMove[]): UsableMove[] {
   const tokens = shownTokens(store);
-  const out: { id: string; x: number; y: number }[] = [];
+  const out: UsableMove[] = [];
   for (const move of moves) {
     // An own key only: `__proto__` or `constructor` would reach the objects every object inherits from.
     if (typeof move.id !== 'string' || !Object.hasOwn(tokens, move.id)) continue;
     if (!Number.isFinite(move.x) || !Number.isFinite(move.y)) continue;
-    out.push({ id: move.id, x: move.x, y: move.y });
+    const turned = typeof move.rotation === 'number' && Number.isFinite(move.rotation);
+    out.push({ id: move.id, x: move.x, y: move.y, ...(turned ? { rotation: ((move.rotation % 360) + 360) % 360 } : {}) });
   }
   return out;
+}
+
+interface UsableMove {
+  id: string;
+  x: number;
+  y: number;
+  rotation?: number;
 }
 
 /**
@@ -101,6 +113,7 @@ export function createTokenAccess(app: App): {
   cellSize: () => number | null;
   onChange: (listener: () => void) => Remove;
   place: (moves: readonly TokenMove[], options?: PlaceOptions) => void;
+  setFloor: (ids: readonly string[], floor: boolean) => void;
 } {
   return {
     list: () => handlesOf(storeOf(app)),
@@ -114,12 +127,25 @@ export function createTokenAccess(app: App): {
       if (!store || !Array.isArray(moves) || moves.length === 0) return;
       const usable = usableMoves(store, moves);
       if (usable.length === 0) return;
-      const apply = (): void => { store.getState().setTokenPositions(usable); };
+      const turns = usable.flatMap(({ id, rotation }) => (rotation === undefined ? [] : [{ id, changes: { rotation } }]));
+      const apply = (): void => {
+        store.getState().setTokenPositions(usable);
+        if (turns.length > 0) store.getState().updateTokens(turns);
+      };
       // While it is still moving the position is applied and not recorded:
       // a companion feeding one many times a second would otherwise leave a
       // step per frame in the history and cost a write for each.
       if (options?.moving) runUntracked(store, apply);
       else runHistoryTransaction(store, apply);
+    },
+    setFloor: (ids: readonly string[], floor: boolean): void => {
+      const store = storeOf(app);
+      if (!store || !Array.isArray(ids)) return;
+      const tokens = shownTokens(store);
+      const changed = ids.filter((id) => typeof id === 'string' && Object.hasOwn(tokens, id) && (tokens[id]?.floor === true) !== (floor === true));
+      if (changed.length === 0) return;
+      const changes = { floor: floor === true ? true as const : undefined };
+      runHistoryTransaction(store, () => { store.getState().updateTokens(changed.map((id: string) => ({ id, changes }))); });
     },
   };
 }

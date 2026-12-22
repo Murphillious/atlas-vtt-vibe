@@ -3,12 +3,13 @@ import { Viewport } from 'pixi-viewport';
 import type { ViewAtlasState } from '../storeFactory';
 import type { StoreApi } from 'zustand';
 import { getTokenRingCenterRadius } from './token-renderer/tokenRingMetrics';
-import { computeTokenPixelSize, computeTokenStrokeWidth, TOKEN_HANDLE_LABEL, tokenUIScale } from './token-renderer/tokenSizing';
+import { computeTokenPixelSize, computeTokenStrokeWidth, TOKEN_HANDLE_LABEL, tokenHandleScale } from './token-renderer/tokenSizing';
 import { paintRotateHandle, rotateIconTexture, ROTATE_ICON_SHARE } from './rotateHandleLook';
 import type { TokenGestureEventDetail } from '../types/atlasWindowEvents';
 import type { TokenHandleContainer } from './token-renderer/types';
 import { findTokenGroup } from './token-renderer/findTokenGroup';
 import type { TokenResizeUI } from './TokenResizeUI';
+import { handleReach } from './token-renderer/tokenHit';
 import { isDarkTheme } from './utils/canvasBadgeColors';
 import { destroyTree } from './utils/destroyTree';
 import { HandleHitArea } from './utils/handleHitArea';
@@ -170,7 +171,7 @@ export class TokenRotationUI {
       const gridStrokeWidth = computeTokenStrokeWidth(gridSize);
       const spriteSize = computeTokenPixelSize(gridSize, tokenSize);
       // The handle keeps its proportions to the token, including while it is being resized
-      handle.scale.set(tokenUIScale(spriteSize));
+      handle.scale.set(tokenHandleScale(gridSize, tokenSize, token.floor));
       const ringScale = this.store.getState().tokenSettings?.tokenRingSize ?? 1;
       const ringTokenSize = spriteSize * ringScale;
       const ringCenterRadius = getTokenRingCenterRadius(ringTokenSize, gridStrokeWidth, ringScale);
@@ -180,7 +181,7 @@ export class TokenRotationUI {
       const tempRotation = this.temporaryRotations[tokenId];
       const dragDelta = tempRotation === undefined ? 0 : tempRotation - (this.initialRotations[tokenId] ?? 0);
       const angleRad = (dragDelta - 90) * Math.PI / 180;
-      const distance = ringCenterRadius;
+      const distance = handleReach(token, handle.parent, ringCenterRadius, angleRad);
       
       // Since handle is a child of token container, use relative position (0,0 is token center)
       const handleX = Math.cos(angleRad) * distance;

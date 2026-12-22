@@ -4,10 +4,11 @@ import type { ViewAtlasState } from '../storeFactory';
 import type { StoreApi } from 'zustand';
 import { getTokenRingCenterRadius } from './token-renderer/tokenRingMetrics';
 import { textureCanvas } from './utils/textureCanvas';
-import { computeTokenPixelSize, computeTokenStrokeWidth, RESIZE_HANDLE_SIZE, resizedTokenSize, TOKEN_HANDLE_LABEL, tokenUIScale } from './token-renderer/tokenSizing';
+import { computeTokenPixelSize, computeTokenStrokeWidth, RESIZE_HANDLE_SIZE, resizedTokenSize, TOKEN_HANDLE_LABEL, tokenHandleScale } from './token-renderer/tokenSizing';
 import { toError } from '../utils/errors';
 import type { TokenHandleContainer } from './token-renderer/types';
 import { findTokenGroup } from './token-renderer/findTokenGroup';
+import { handleReach } from './token-renderer/tokenHit';
 import { isDarkTheme } from './utils/canvasBadgeColors';
 import { destroyTree } from './utils/destroyTree';
 import { HandleHitArea } from './utils/handleHitArea';
@@ -220,16 +221,17 @@ export class TokenResizeUI {
       const gridStrokeWidth = computeTokenStrokeWidth(gridSize);
       const spriteSize = computeTokenPixelSize(gridSize, currentSize);
       // Handles keep their proportions to the token, including while it is being resized
-      handles.left.scale.set(tokenUIScale(spriteSize));
-      handles.right.scale.set(tokenUIScale(spriteSize));
+      const handleScale = tokenHandleScale(gridSize, currentSize, token.floor);
+      handles.left.scale.set(handleScale);
+      handles.right.scale.set(handleScale);
       const ringScale = this.store.getState().tokenSettings?.tokenRingSize ?? 1;
       const ringTokenSize = spriteSize * ringScale;
       const ringCenterRadius = getTokenRingCenterRadius(ringTokenSize, gridStrokeWidth, ringScale);
       
       // Handles sit on the ring's left and right, independent of the token's rotation,
       // matching the horizontal drag that resizes the token.
-      handles.left.position.set(-ringCenterRadius, 0);
-      handles.right.position.set(ringCenterRadius, 0);
+      handles.left.position.set(-handleReach(token, handles.left.parent, ringCenterRadius, Math.PI), 0);
+      handles.right.position.set(handleReach(token, handles.right.parent, ringCenterRadius, 0), 0);
     }
   }
   

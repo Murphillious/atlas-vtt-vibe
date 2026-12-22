@@ -101,6 +101,7 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
       cellSize: tokenAccess.cellSize,
       onChange: tokenAccess.onChange,
       place: tokenAccess.place,
+      setFloor: tokenAccess.setFloor,
     }),
     statblocks: freeze({
       templates: whileRunning(running, (): readonly TemplateSummary[] => [], templateSummaries),

@@ -81,6 +81,18 @@ export function tokenUIScale(spriteSize: number): number {
   return spriteSize / TOKEN_UI_REFERENCE_SIZE;
 }
 
+/** The size past which the handles of a token on the floor stop growing: a Huge creature's, three cells across. */
+const FLOOR_HANDLE_SIZE = 2;
+
+/**
+ * Scale of a token's resize and rotate handles on a grid of `gridSize` px cells: `tokenUIScale` of its
+ * sprite. A token on the floor is a ship or a cart tens of cells long, whose handles at that scale
+ * would lie over its deck and whoever stands on it, so past `FLOOR_HANDLE_SIZE` they stay as they are.
+ */
+export function tokenHandleScale(gridSize: number, size: number, floor = false): number {
+  return tokenUIScale(computeTokenPixelSize(gridSize, floor ? Math.min(size, FLOOR_HANDLE_SIZE) : size));
+}
+
 /** Diameter of a resize or rotate handle before `tokenUIScale`; what sits beside the token must clear it. */
 export const RESIZE_HANDLE_SIZE = 20;
 

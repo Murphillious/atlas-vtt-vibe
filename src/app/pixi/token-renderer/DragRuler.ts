@@ -186,7 +186,8 @@ export class DragRuler {
     const cells = this.cost(points, grid, settings);
     const move = this.moveOf(cells, settings);
     const drawn = this.tip ? [...points.slice(0, -1), this.tip] : points;
-    const tokenRadius = computeTokenPixelSize(grid.size, this.tokenSize()) / 2;
+    // The label keeps clear of the dragged token's circle. A token on the floor is a ship or a cart as wide as its circle is not: the label stands beside the line, over it.
+    const tokenRadius = this.token()?.floor ? 0 : computeTokenPixelSize(grid.size, this.tokenSize()) / 2;
     if (move) this.view.draw(drawn, move.label, tokenRadius, grid.size, move.color);
     // A drag that reads as a plain distance is drawn as it always was: in the accent, no colour named.
     else this.view.draw(drawn, formatDistance(cells, settings), tokenRadius, grid.size);

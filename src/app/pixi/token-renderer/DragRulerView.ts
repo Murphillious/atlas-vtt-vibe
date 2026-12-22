@@ -1,6 +1,7 @@
 /**
  * Graphics of the token drag ruler: the path runs just under the tokens, so the dragged
- * token covers its end under its centre; the distance label stands beside the path's middle,
+ * token covers its end under its centre, and over the tokens that lie on the floor, so a ship's
+ * deck does not hide how far its crew walked or the ship sailed; the distance label stands beside the path's middle,
  * clear of the dragged token and above the token UI so bars and nameplates never hide it.
  * It comes and goes as a measurement being made does (`MeasurePresence`): its first drawing
  * fades in, and once the drag is over it dissolves where it lies.
@@ -39,7 +40,7 @@ function inkColor(color: MoveColor | undefined): number {
   return cssColorToHexNumber(color === BEYOND_SPEED ? getObsidianErrorColor() : color);
 }
 
-/** One reading of the drag on the map: its path under the tokens, and its label above the token UI. */
+/** One reading of the drag on the map: its path under the tokens but over those on the floor, and its label above the token UI. */
 class RulerInk {
   private readonly layer: MeasureInkLayer;
   private readonly path: MeasureInk;
@@ -50,15 +51,24 @@ class RulerInk {
   /** Where the drag began: the ruler grows about it. */
   private start: Point = { x: 0, y: 0 };
 
-  /** Its path is put in right under the tokens, so it stays above the map and the grid; its label on top. */
-  constructor(viewport: Viewport, tokenLayer: Container, name: string) {
+  /**
+   * Its path is put in among the tokens, which lie in `tokenLayer` by their place in the pile: under
+   * every token but those on the floor, of which `floorTokens` tells how many there are (they hold the
+   * pile's lowest places). So it stays above the map and the grid; its label on top.
+   */
+  constructor(viewport: Viewport, tokenLayer: Container, name: string, private readonly floorTokens: () => number) {
     this.layer = new MeasureInkLayer(name);
     this.path = new MeasureInk(this.layer);
     this.labels.addChild(this.label.view);
-    this.layer.view.zIndex = tokenLayer.zIndex;
-    viewport.addChildAt(this.layer.view, viewport.getChildIndex(tokenLayer));
+    this.layPath();
+    tokenLayer.addChild(this.layer.view);
     viewport.addChild(this.labels);
     this.setVisible(false);
+  }
+
+  /** Between the last token on the floor and the first that is not. */
+  private layPath(): void {
+    this.layer.view.zIndex = this.floorTokens() - 0.5;
   }
 
   get layers(): HideableLayer[] {
@@ -89,6 +99,7 @@ class RulerInk {
   draw({ points, tokenRadius, gridSize }: Drawn, distance: string, color: number, zoom: number): void {
     this.start = points[0]!;
     this.place();
+    this.layPath();
     this.drawPath(points, color, zoom);
     const end = points[points.length - 1]!;
     this.label.show(distance, { beside: points, avoid: tokenRadius > 0 ? { x: end.x, y: end.y, radius: tokenRadius } : null }, zoom, gridSize);
@@ -144,8 +155,9 @@ export class DragRulerView {
     if (this.drawn && this.viewport.scale.x !== this.drawnZoom) this.redraw();
   };
 
-  constructor(private readonly viewport: Viewport, tokenLayer: Container) {
-    this.own = new RulerInk(viewport, tokenLayer, 'drag-ruler-path');
+  /** `floorTokens` tells how many of the tokens lie on the floor; the path is drawn over those. */
+  constructor(private readonly viewport: Viewport, tokenLayer: Container, floorTokens: () => number = () => 0) {
+    this.own = new RulerInk(viewport, tokenLayer, 'drag-ruler-path', floorTokens);
     this.presence = new MeasurePresence((presence) => this.own.present(presence));
     const { body } = viewportDocument(viewport);
     this.stopThemeWatch = watchDarkTheme(body, () => this.redraw());

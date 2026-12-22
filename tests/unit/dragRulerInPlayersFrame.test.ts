@@ -61,7 +61,7 @@ async function setup(): Promise<{ tokens: TokenRenderer; viewport: Viewport; rea
     restoreGraphics();
   };
   const label = viewport.getChildByLabel('drag-ruler-label')!.getChildByLabel('measure-label')!;
-  const line = viewport.getChildByLabel('drag-ruler-path')!.getChildByLabel('measure-line', true)!;
+  const line = viewport.getChildByLabel('drag-ruler-path', true)!.getChildByLabel('measure-line', true)!;
   const read = (): RulerReading => ({
     labelScale: label.scale.x, labelX: label.position.x, labelY: label.position.y,
     pathScale: line.scale.x,

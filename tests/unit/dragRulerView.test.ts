@@ -12,25 +12,56 @@ import { NAMEPLATE_HEIGHT } from '../../src/app/pixi/token-renderer/tokenSizing'
 
 const pathMidpoint = (points: { x: number; y: number }[]): { x: number; y: number } | null => pathMiddle(points)?.point ?? null;
 
-function makeScene(): { viewport: Container; background: Graphics; tokens: Container; view: DragRulerView } {
+function makeScene(floorTokens: () => number = () => 0): { viewport: Container; background: Graphics; tokens: Container; view: DragRulerView } {
   const viewport = new Container();
   viewport.sortableChildren = true;
   const background = new Graphics();
   const tokens = new Container();
+  tokens.sortableChildren = true;
   viewport.addChild(background, tokens);
-  const view = new DragRulerView(viewport as unknown as Viewport, tokens);
+  const view = new DragRulerView(viewport as unknown as Viewport, tokens, floorTokens);
   return { viewport, background, tokens, view };
+}
+
+/** A token's group at its place in the pile, as the token renderer puts it in. */
+function tokenAt(tokens: Container, place: number): Container {
+  const group = new Container({ zIndex: place });
+  tokens.addChild(group);
+  return group;
 }
 
 describe('DragRulerView', () => {
   it('draws the path between the map and the tokens and the label above them', () => {
     const { viewport, background, tokens, view } = makeScene();
     const [path, label] = view.layers as Container[];
+    const [lowest, upper] = [tokenAt(tokens, 0), tokenAt(tokens, 1)];
     viewport.sortChildren();
+    tokens.sortChildren();
 
-    expect(viewport.getChildIndex(path!)).toBeGreaterThan(viewport.getChildIndex(background));
-    expect(viewport.getChildIndex(path!)).toBeLessThan(viewport.getChildIndex(tokens));
+    expect(viewport.getChildIndex(tokens)).toBeGreaterThan(viewport.getChildIndex(background));
+    expect(tokens.getChildIndex(path!)).toBeLessThan(tokens.getChildIndex(lowest));
+    expect(tokens.getChildIndex(path!)).toBeLessThan(tokens.getChildIndex(upper));
     expect(label!.zIndex).toBeGreaterThan(tokens.zIndex);
+  });
+
+  it('draws the path over the tokens that lie on the floor and under the others, as many as lie there at each drag', () => {
+    vi.spyOn(Text.prototype, 'getLocalBounds').mockReturnValue(new Bounds(0, 0, 40, 16));
+    let floor = 2;
+    const { tokens, view } = makeScene(() => floor);
+    const path = view.layers[0] as Container;
+    const [ship, raft, mate] = [tokenAt(tokens, 0), tokenAt(tokens, 1), tokenAt(tokens, 2)];
+    view.draw([{ x: 0, y: 0 }, { x: 70, y: 0 }], '5 ft', 35, 70);
+    tokens.sortChildren();
+
+    expect(tokens.getChildIndex(path)).toBeGreaterThan(tokens.getChildIndex(ship));
+    expect(tokens.getChildIndex(path)).toBeGreaterThan(tokens.getChildIndex(raft));
+    expect(tokens.getChildIndex(path)).toBeLessThan(tokens.getChildIndex(mate));
+
+    floor = 1;
+    view.draw([{ x: 0, y: 0 }, { x: 140, y: 0 }], '10 ft', 35, 70);
+    tokens.sortChildren();
+    expect(tokens.getChildIndex(path)).toBeGreaterThan(tokens.getChildIndex(ship));
+    expect(tokens.getChildIndex(path)).toBeLessThan(tokens.getChildIndex(raft));
   });
 
   it('keeps its label beside the path and off the dragged token, at its size on screen as the zoom changes', () => {

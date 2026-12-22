@@ -108,6 +108,24 @@ is the check that Atlas still reads ATM's token files.
   the three files of the earlier release from ATM's GitHub releases into the vault's
   `advanced-token-manager` folder; the next published fix then replaces them.
 
+## Vehicles, a test build in the vault (2026-12-21)
+
+For a session with several boats, the Campaign Vault runs two builds that are not releases,
+both copied in by hand at the user's word, against rules 5 and the sandbox step above:
+
+- **Atlas Vibe 0.24.0 with tokens on the floor**: this branch plus one commit ("Tokens on
+  the floor"), which adds `floor` to map tokens and `tokens.setFloor` to the plugin API
+  (API 0.4). Tag `touch-0.24.0-floor`. The floor commit was tried in the sandbox on Atlas
+  0.25.0-beta.0, not on this build. A map saved with a vehicle on it keeps `floor` on that
+  token; a build without the commit draws it as an ordinary token.
+- **ATM 0.1.7 with vehicles**: branch `claude/ship-sized-token-feasibility-943a60` of ATM,
+  unreleased. It carries the version number of the release it replaced, so Obsidian offers
+  no update until ATM 0.1.8 is released; that update replaces it, with or without vehicles.
+
+To go back: copy the files from `.obsidian/atlas-vtt-backup-touch-0.24.0/` and
+`.obsidian/advanced-token-manager-backup-0.1.7/` into the two plugin folders, and reload.
+The map format number did not change.
+
 ## Housekeeping
 
 - Keep the two newest `atlas-vtt-backup-touch-*` folders; older ones can go (16 MB each).

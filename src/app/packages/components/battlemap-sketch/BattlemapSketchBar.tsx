@@ -1,8 +1,8 @@
 import React, { useSyncExternalStore } from 'react';
-import { BrickWall, Check, DoorClosed, DoorOpen, Eraser, Mountain, Pencil, PencilLine, Slash, Square, Undo2, X } from 'lucide-react';
+import { BrickWall, Check, CircleDot, Cylinder, DoorClosed, DoorOpen, Droplets, Eraser, Flame, Gem, Landmark, Mountain, Paintbrush, Pencil, PencilLine, Slash, Sprout, Square, Trees, Triangle, Undo2, Waves, X } from 'lucide-react';
 import { finishSketch } from '../../../battlemapSketch/finishSketch';
-import { SKETCH_INKS, SKETCH_SHEETS, SKETCH_SIZES, type SketchKind, type SketchPen, type SketchSize, type SketchTool } from '../../../battlemapSketch/sketchInks';
-import { cancelSketch, setSketchKind, setSketchPen, setSketchSize, setSketchTool, undoSketchStroke } from '../../../battlemapSketch/sketchSession';
+import { SKETCH_BRUSH_INKS, SKETCH_SHEETS, SKETCH_SIZES, sketchInk, type SketchBrush, type SketchKind, type SketchPen, type SketchSize, type SketchTool } from '../../../battlemapSketch/sketchInks';
+import { cancelSketch, setSketchBrush, setSketchKind, setSketchPen, setSketchSize, setSketchTool, undoSketchStroke } from '../../../battlemapSketch/sketchSession';
 import { backToSketch, keepSketchMap } from '../../../battlemapSketch/sketchPreview';
 import { sketchStateOf } from '../../../battlemapSketch/sketchState';
 import { t } from '../../../i18n';
@@ -38,8 +38,22 @@ const TOOLS: readonly { tool: SketchTool; icon: typeof BrickWall; label: string 
 const PENS: readonly { pen: SketchPen; icon: typeof BrickWall; label: string }[] = [
   { pen: 'wall', icon: BrickWall, label: t('tableStream.sketch.pen.wall') },
   { pen: 'rock', icon: Mountain, label: t('tableStream.sketch.pen.rock') },
+  { pen: 'brush', icon: Paintbrush, label: t('tableStream.sketch.pen.brush') },
   { pen: 'opening', icon: DoorOpen, label: t('tableStream.sketch.pen.opening') },
   { pen: 'door', icon: DoorClosed, label: t('tableStream.sketch.pen.door') },
+];
+
+const BRUSHES: readonly { brush: SketchBrush; icon: typeof BrickWall; label: string }[] = [
+  { brush: 'foliage', icon: Trees, label: t('tableStream.sketch.brush.foliage') },
+  { brush: 'water', icon: Waves, label: t('tableStream.sketch.brush.water') },
+  { brush: 'pillar', icon: Cylinder, label: t('tableStream.sketch.brush.pillar') },
+  { brush: 'statue', icon: Landmark, label: t('tableStream.sketch.brush.statue') },
+  { brush: 'fountain', icon: Droplets, label: t('tableStream.sketch.brush.fountain') },
+  { brush: 'well', icon: CircleDot, label: t('tableStream.sketch.brush.well') },
+  { brush: 'campfire', icon: Flame, label: t('tableStream.sketch.brush.campfire') },
+  { brush: 'stalagmites', icon: Triangle, label: t('tableStream.sketch.brush.stalagmites') },
+  { brush: 'crystals', icon: Gem, label: t('tableStream.sketch.brush.crystals') },
+  { brush: 'mushrooms', icon: Sprout, label: t('tableStream.sketch.brush.mushrooms') },
 ];
 
 /**
@@ -82,7 +96,7 @@ export function BattlemapSketchBar(): React.ReactElement | null {
           ))}
           <span className="atlas-battlemap-sketch__rule" aria-hidden="true" />
           {PENS.map(({ pen, icon, label }) => (
-            <span key={pen} className="atlas-battlemap-sketch__pen" style={{ '--atlas-battlemap-sketch-ink': SKETCH_INKS[pen] } as React.CSSProperties}>
+            <span key={pen} className="atlas-battlemap-sketch__pen" style={{ '--atlas-battlemap-sketch-ink': sketchInk(pen, sketch.brush) } as React.CSSProperties}>
               <ToolButton icon={icon} label={label} isActive={sketch.pen === pen && sketch.tool !== 'eraser'} disabled={sketch.busy} onClick={() => setSketchPen(app, pen)} tooltipSide="bottom" />
             </span>
           ))}
@@ -97,6 +111,15 @@ export function BattlemapSketchBar(): React.ReactElement | null {
             tooltipSide="bottom"
           />
         </div>
+        {sketch.pen === 'brush' && (
+          <div className="atlas-vtt-toolbar atlas-battlemap-sketch__brushes" role="group" aria-label={t('tableStream.sketch.brush')}>
+            {BRUSHES.map(({ brush, icon, label }) => (
+              <span key={brush} className="atlas-battlemap-sketch__pen" style={{ '--atlas-battlemap-sketch-ink': SKETCH_BRUSH_INKS[brush] } as React.CSSProperties}>
+                <ToolButton icon={icon} label={label} isActive={sketch.brush === brush && sketch.tool !== 'eraser'} disabled={sketch.busy} onClick={() => setSketchBrush(app, brush)} tooltipSide="bottom" />
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     </TooltipProvider>
   );

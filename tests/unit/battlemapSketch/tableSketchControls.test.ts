@@ -28,6 +28,10 @@ describe('the battlemap sketch\'s buttons on the table\'s page', () => {
     expect(['size:small', 'size:medium', 'size:large'].map((asked) => button(asked).getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
     expect(button('pen:rock').getAttribute('aria-pressed')).toBe('true');
     expect(['tool:free', 'tool:square'].map((asked) => button(asked).getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+    expect(document.querySelector<HTMLElement>('#sketch .brushes')!.hidden).toBe(true);
+    draw({ on: true, kind: 'building', size: 'large', pen: 'brush', brush: 'water', tool: 'free', busy: false });
+    expect(document.querySelector<HTMLElement>('#sketch .brushes')!.hidden).toBe(false);
+    expect([button('pen:brush'), button('brush:water'), button('brush:foliage')].map((each) => each.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'false']);
     draw({ on: true, kind: 'building', size: 'large', pen: 'rock', tool: 'eraser', busy: false });
     expect([button('tool:eraser').getAttribute('aria-pressed'), button('pen:rock').getAttribute('aria-pressed')]).toEqual(['true', 'false']);
     expect(button('pen:wall').getAttribute('aria-pressed')).toBe('false');

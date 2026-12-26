@@ -4,8 +4,8 @@ import { presentedSceneOf } from '../services/presentedScene';
 import type { SketchAct, SketchBoard } from '../tableStream/streamProtocol';
 import { finishSketch } from './finishSketch';
 import { eraseSketchAt } from './sketchErase';
-import { SKETCH_INKS, type SheetPoint } from './sketchInks';
-import { cancelSketch, setSketchKind, setSketchPen, setSketchSize, setSketchTool, undoSketchStroke } from './sketchSession';
+import { sketchInk, type SheetPoint } from './sketchInks';
+import { cancelSketch, setSketchBrush, setSketchKind, setSketchPen, setSketchSize, setSketchTool, undoSketchStroke } from './sketchSession';
 import { backToSketch, keepSketchMap } from './sketchPreview';
 import { sketchStateOf, type RunningSketch } from './sketchState';
 
@@ -19,7 +19,7 @@ function tableSketch(app: App): RunningSketch | null {
 /** The ink a press on the players' picture draws in while a sketch is drawn on it; null while none is, its map is being made, or its map is shown. */
 export function tableSketchLook(app: App): DrawLook | null {
   const sketch = tableSketch(app);
-  return sketch && !sketch.busy && !sketch.preview ? { colour: SKETCH_INKS[sketch.pen], size: 'm' } : null;
+  return sketch && !sketch.busy && !sketch.preview ? { colour: sketchInk(sketch.pen, sketch.brush), size: 'm' } : null;
 }
 
 /** What a press on the players' picture draws in the sketch's tool: a line by hand, a straight one or a square. */
@@ -38,7 +38,7 @@ export function sketchBoardLink(app: App): { state(): SketchBoard; onChange(list
   return {
     state: () => {
       const sketch = tableSketch(app);
-      return { on: sketch !== null, kind: sketch?.kind ?? 'cave', size: sketch?.size ?? 'medium', tool: sketch?.tool ?? 'free', pen: sketch?.pen ?? 'wall', busy: sketch?.busy ?? false, preview: sketch?.preview != null };
+      return { on: sketch !== null, kind: sketch?.kind ?? 'cave', size: sketch?.size ?? 'medium', tool: sketch?.tool ?? 'free', pen: sketch?.pen ?? 'wall', brush: sketch?.brush ?? 'foliage', busy: sketch?.busy ?? false, preview: sketch?.preview != null };
     },
     onChange: (listener) => {
       const stopSketch = sketchStateOf(app).subscribe(listener);
@@ -53,6 +53,7 @@ export function sketchBoardLink(app: App): { state(): SketchBoard; onChange(list
       if (act.do === 'kind') setSketchKind(app, act.value);
       else if (act.do === 'size') setSketchSize(app, act.value);
       else if (act.do === 'pen') setSketchPen(app, act.value);
+      else if (act.do === 'brush') setSketchBrush(app, act.value);
       else if (act.do === 'tool') setSketchTool(app, act.value);
       else if (act.do === 'undo') undoSketchStroke(app);
       else if (act.do === 'done') void finishSketch(app);

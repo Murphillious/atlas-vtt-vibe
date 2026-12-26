@@ -2,6 +2,7 @@ import { cellsBox, unit } from '../dungeons/geometry';
 import { DUNGEON_GENERATOR_VERSION, type CellDir, type CellPoint, type DoorKind, type DungeonDoor, type DungeonFloor, type DungeonModel, type DungeonProp, type DungeonRoom } from '../dungeons/model';
 import { fnv1a32 } from '../utils/hashing';
 import type { SheetPoint, SketchKind, SketchStroke } from './sketchInks';
+import { insideOutline, sketchScenery } from './sketchBrushes';
 import { sketchFloor, type SheetSize, type SketchFloor } from './sketchRaster';
 
 /**
@@ -120,7 +121,7 @@ function doorsOf(strokes: readonly SketchStroke[], floor: SketchFloor): { doors:
 
 /** A number that names a sketch: the same lines give the same map, wobbles included. */
 function seedOf(strokes: readonly SketchStroke[]): number {
-  return fnv1a32(strokes.map((stroke) => `${stroke.pen}:${stroke.points.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ')}`).join('|'));
+  return fnv1a32(strokes.map((stroke) => `${stroke.pen}${stroke.brush ?? ''}:${stroke.points.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ')}`).join('|'));
 }
 
 /**
@@ -144,9 +145,18 @@ export function sketchModel(strokes: readonly SketchStroke[], kind: SketchKind, 
     const home = room(Math.floor(boulder.x), Math.floor(boulder.y));
     return home === null ? [] : [{ kind: 'boulder', x: boulder.x, y: boulder.y, rotation: (index * 2.399963) % (Math.PI * 2), scale: boulder.scale, room: home }];
   });
+  const scenery = sketchScenery(strokes, size);
+  // What stands, stands on floor: a piece set down in the rock is left out.
+  for (const piece of scenery.props) {
+    const home = room(Math.floor(piece.x), Math.floor(piece.y));
+    if (home !== null) props.push({ ...piece, room: home });
+  }
   const plan: DungeonFloor = {
     rooms, doors, props,
-    columns: [], rubble: [], cracks: [], water: [], waterCells: [], stairs: [], terrain: [], growth: [],
+    trees: scenery.trees,
+    columns: scenery.columns.filter((column) => room(Math.floor(column.x), Math.floor(column.y)) !== null),
+    rubble: [], cracks: [], water: scenery.water,
+    waterCells: cells.filter((cell) => scenery.water.some((pool) => insideOutline({ x: cell.x + 0.5, y: cell.y + 0.5 }, pool.outline))), stairs: [], terrain: [], growth: [],
     ...(kind === 'cave' && { cave: { lane: [], heights: rooms.map(() => 0), faults: [], basins: [], streams: [], dams: [] } }),
   };
   return {

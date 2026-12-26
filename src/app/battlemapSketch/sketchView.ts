@@ -3,7 +3,7 @@ import { annotationList } from '../annotations/annotationList';
 import type { AtlasView } from '../atlas-view';
 import { ATLAS_VIEW_TYPE, isAtlasView } from '../atlasViewType';
 import { levelObjects } from '../levels/levelObjects';
-import { penOfInk, type SketchStroke } from './sketchInks';
+import { markOfInk, type SketchStroke } from './sketchInks';
 
 /** The Atlas view that has the scene at `scenePath` among its tabs, or null. */
 export function viewOfScene(app: App, scenePath: string): AtlasView | null {
@@ -37,9 +37,9 @@ export function drawnStrokes(view: AtlasView): DrawnStroke[] {
   const drawn: (DrawnStroke & { at: number })[] = [];
   for (const annotation of annotationList(levelObjects(state))) {
     if (annotation.kind !== 'drawing' || !SKETCH_SHAPES.has(annotation.shape)) continue;
-    const pen = penOfInk(annotation.color);
-    if (!pen) continue;
-    drawn.push({ id: annotation.id, pen, points: annotation.points.map((p) => ({ x: p.x / cell, y: p.y / cell })), at: annotation.record.timestamp });
+    const mark = markOfInk(annotation.color);
+    if (!mark) continue;
+    drawn.push({ id: annotation.id, ...mark, points: annotation.points.map((p) => ({ x: p.x / cell, y: p.y / cell })), at: annotation.record.timestamp });
   }
   return drawn.sort((a, b) => a.at - b.at).map(({ at: _at, ...stroke }) => stroke);
 }

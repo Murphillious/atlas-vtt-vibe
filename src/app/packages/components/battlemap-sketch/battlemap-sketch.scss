@@ -55,3 +55,8 @@
   height: 18px;
   background: var(--background-modifier-border);
 }
+
+// The brush pen's brushes, a row of their own under the bar while that pen is in hand
+.atlas-battlemap-sketch__brushes {
+  margin-top: $spacing-xs;
+}

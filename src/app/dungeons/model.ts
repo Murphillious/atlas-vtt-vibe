@@ -256,6 +256,15 @@ export interface DungeonFloor {
   stacks?: DungeonStack[];
   /** The grounds round a house, on its entrance floor. */
   grounds?: HouseGrounds;
+  /** Trees and bushes that stand by themselves, on the floor or outside it; never set by the generator (a sketched battlemap's). */
+  trees?: DungeonTree[];
+}
+
+/** A tree or a bush seen from above: its trunk, and how far its crown reaches round it, in cells. */
+export interface DungeonTree {
+  x: number;
+  y: number;
+  radius: number;
 }
 
 export interface DungeonModel {

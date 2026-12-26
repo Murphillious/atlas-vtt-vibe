@@ -1,7 +1,7 @@
 import type { App } from 'obsidian';
 import type { DrawToolChoices } from '../annotations/annotationTypes';
 import type { ViewState } from '../types/viewState';
-import type { SketchKind, SketchPen, SketchSize, SketchTool } from './sketchInks';
+import type { SketchBrush, SketchKind, SketchPen, SketchSize, SketchTool } from './sketchInks';
 
 /** A battlemap sketch under way: the scratch scene it is drawn on, what it becomes and the pen in hand. */
 export interface RunningSketch {
@@ -13,6 +13,8 @@ export interface RunningSketch {
   /** How many squares the sheet has. */
   readonly size: SketchSize;
   readonly pen: SketchPen;
+  /** What the brush pen sets down. */
+  readonly brush: SketchBrush;
   /** How a press draws in that pen's ink, or that it erases. */
   readonly tool: SketchTool;
   /** The map is being made of it: nothing else may start. */
@@ -40,7 +42,7 @@ export class SketchState {
   }
 
   /** Changes the sketch under way; nothing without one. */
-  change(changes: Partial<Pick<RunningSketch, 'kind' | 'size' | 'pen' | 'tool' | 'busy' | 'preview'>>): void {
+  change(changes: Partial<Pick<RunningSketch, 'kind' | 'size' | 'pen' | 'brush' | 'tool' | 'busy' | 'preview'>>): void {
     if (this.sketch) this.set({ ...this.sketch, ...changes });
   }
 

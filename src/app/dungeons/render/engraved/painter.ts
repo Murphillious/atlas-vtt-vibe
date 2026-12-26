@@ -17,6 +17,7 @@ import { drawPools, paintWater, type WaterPainter } from './water';
 import { engravedGrowth } from './growth';
 import { drawHouseMass } from '../house/houseWalls';
 import { groundsPainter } from '../grounds';
+import { crownOf } from '../grounds/crowns';
 import { engravedGroundsPaint } from '../grounds/engravedPaint';
 import type { GroundsPaint } from '../grounds/paint';
 import { type CaveGroundPainting, type CaveGroundPart, builtSurround, caveGround } from '../cave/caveArt';
@@ -88,4 +89,13 @@ export function paintEngraved(scene: ArtScene, kit: EngravedKit = engravedKit(sc
   drawPassages(hand);
   drawTerrainOpenings(hand);
   grounds.standing();
+  drawLoneTrees(scene, kit);
+}
+
+/** A floor's own trees and bushes (`DungeonFloor.trees`), over all that stands: each the crown a garden's tree has. */
+function drawLoneTrees(scene: ArtScene, kit: EngravedKit): void {
+  const trees = scene.env.dungeon.floor.trees;
+  if (!trees?.length) return;
+  const paint = kit.groundsPaint();
+  for (const tree of trees) paint.crown(crownOf({ x: tree.x, y: tree.y }, tree.radius));
 }

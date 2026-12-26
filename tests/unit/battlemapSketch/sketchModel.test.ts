@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { SKETCH_SHEETS, SKETCH_SHEET_PX, SKETCH_SIZES, sketchCellPx, penOfInk, SKETCH_INKS, type SheetPoint, type SketchStroke } from '../../../src/app/battlemapSketch/sketchInks';
+import { SKETCH_SHEETS, SKETCH_SHEET_PX, SKETCH_SIZES, sketchCellPx, markOfInk, SKETCH_INKS, type SheetPoint, type SketchStroke, SKETCH_BRUSHES, SKETCH_BRUSH_INKS, type SketchBrush } from '../../../src/app/battlemapSketch/sketchInks';
 import { lineNear } from '../../../src/app/battlemapSketch/sketchErase';
+import { sketchScenery } from '../../../src/app/battlemapSketch/sketchBrushes';
 import { sketchModel } from '../../../src/app/battlemapSketch/sketchModel';
 import { sketchFloor } from '../../../src/app/battlemapSketch/sketchRaster';
 import { mapLayout } from '../../../src/app/dungeons/render/layoutSize';
@@ -192,8 +193,10 @@ describe('a sketched dungeon in the generator', () => {
 
 describe('the inks', () => {
   it('name their pens', () => {
-    for (const pen of ['wall', 'rock', 'opening', 'door'] as const) expect(penOfInk(SKETCH_INKS[pen].toUpperCase())).toBe(pen);
-    expect(penOfInk('#123456')).toBeNull();
+    for (const pen of ['wall', 'rock', 'opening', 'door'] as const) expect(markOfInk(SKETCH_INKS[pen].toUpperCase())).toEqual({ pen });
+    for (const brush of SKETCH_BRUSHES) expect(markOfInk(SKETCH_BRUSH_INKS[brush])).toEqual({ pen: 'brush', brush });
+    expect(new Set([...Object.values(SKETCH_INKS), ...Object.values(SKETCH_BRUSH_INKS)]).size).toBe(4 + SKETCH_BRUSHES.length);
+    expect(markOfInk('#123456')).toBeNull();
   });
 });
 
@@ -229,5 +232,52 @@ describe('the eraser', () => {
     expect(lineNear(line, { x: 1, y: 2 }, 0.5)).toBe(false);
     expect(lineNear([{ x: 4, y: 4 }], { x: 4.2, y: 4 }, 0.5)).toBe(true);
     expect(lineNear([], { x: 0, y: 0 }, 5)).toBe(false);
+  });
+});
+
+describe('brush marks', () => {
+  const mark = (brush: SketchBrush, points: SheetPoint[]): SketchStroke => ({ pen: 'brush', brush, points });
+  const outline: SketchStroke = { pen: 'wall', points: [{ x: 4, y: 3 }, { x: 16, y: 3 }, { x: 16, y: 12 }, { x: 4, y: 12 }, { x: 4, y: 3 }] };
+
+  it('of foliage are a bush for a dot, and one tree as large as a scribble that is about as wide as tall', () => {
+    expect(sketchScenery([mark('foliage', [{ x: 5.2, y: 6.1 }])], SIZE).trees).toEqual([{ x: 5.2, y: 6.1, radius: 0.5 }]);
+    expect(sketchScenery([mark('foliage', [{ x: 10, y: 4 }, { x: 14, y: 4.5 }, { x: 13, y: 8 }, { x: 10.5, y: 7 }, { x: 10, y: 4 }])], SIZE).trees).toEqual([{ x: 12, y: 6, radius: 2 }]);
+    expect(sketchScenery([mark('foliage', [{ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 30, y: 17 }, { x: 0, y: 17 }])], SIZE).trees[0]?.radius).toBe(3.5);
+  });
+
+  it('of foliage are a row of bushes along a long mark, each a little different, the same every time', () => {
+    const line = [mark('foliage', [{ x: 4, y: 10 }, { x: 13, y: 10.4 }])];
+    const row = sketchScenery(line, SIZE).trees;
+    expect(row.length).toBe(11);
+    expect(row.every((bush) => bush.radius >= 0.4 && bush.radius <= 0.65 && Math.abs(bush.y - 10.2) <= 0.25)).toBe(true);
+    expect(new Set(row.map((bush) => bush.radius)).size).toBeGreaterThan(5);
+    expect(sketchScenery(line, SIZE).trees).toEqual(row);
+  });
+
+  it('are nothing without the brush pen, and never a wall, rock or door', () => {
+    const bare = sketchModel([outline], 'cave', SIZE)!;
+    const grown = sketchModel([outline, mark('foliage', [{ x: 8.5, y: 7.5 }]), mark('foliage', [{ x: 20, y: 5 }, { x: 22, y: 5.5 }, { x: 21, y: 7 }, { x: 20, y: 5 }])], 'cave', SIZE)!;
+    expect(grown.floors[0]!.trees).toEqual([{ x: 8.5, y: 7.5, radius: 0.5 }, { x: 21, y: 6, radius: 1 }]);
+    expect(grown.floors[0]!.rooms).toEqual(bare.floors[0]!.rooms);
+    expect(grown.floors[0]!.doors).toEqual([]);
+    expect(bare.floors[0]!).toMatchObject({ trees: [], columns: [], water: [], waterCells: [] });
+    expect(sketchScenery([{ pen: 'wall', brush: 'statue', points: [{ x: 8, y: 8 }] }], SIZE)).toEqual({ trees: [], props: [], columns: [], water: [] });
+  });
+
+  it('set the pieces of the generator on the floor, one for a dot and a row along a line, and none in the rock', () => {
+    const model = sketchModel([outline, mark('statue', [{ x: 8.5, y: 7.5 }]), mark('mushrooms', [{ x: 6, y: 10.5 }, { x: 12, y: 10.5 }]), mark('well', [{ x: 25.5, y: 4.5 }])], 'building', SIZE)!;
+    const props = model.floors[0]!.props;
+    expect(props.map((prop) => prop.kind)).toEqual(['statue', 'mushrooms', 'mushrooms', 'mushrooms', 'mushrooms', 'mushrooms']);
+    expect(props[0]).toMatchObject({ x: 8.5, y: 7.5, scale: 1, room: 0 });
+    expect(props.slice(1).map((prop) => prop.x)).toEqual([6, 7.5, 9, 10.5, 12]);
+  });
+
+  it('of the pillar brush are columns, of the water brush pools whose squares of floor are under water', () => {
+    const model = sketchModel([outline, mark('pillar', [{ x: 6.5, y: 5.5 }]), mark('pillar', [{ x: 1.5, y: 1.5 }]), mark('water', [{ x: 12.5, y: 8.5 }]), mark('water', [{ x: 8, y: 6 }, { x: 11, y: 6 }, { x: 11, y: 9 }, { x: 8, y: 9 }, { x: 8, y: 6 }])], 'cave', SIZE)!;
+    const floor = model.floors[0]!;
+    expect(floor.columns).toEqual([{ x: 6.5, y: 5.5, radius: 0.35, square: false, shattered: false }]);
+    expect(floor.water.map((pool) => pool.outline.length)).toEqual([20, 5]);
+    expect(floor.waterCells).toEqual(expect.arrayContaining([{ x: 12, y: 8 }, { x: 8, y: 6 }, { x: 10, y: 8 }]));
+    expect(floor.waterCells.length).toBe(10);
   });
 });

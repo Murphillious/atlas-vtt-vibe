@@ -1,4 +1,5 @@
 import type { App } from 'obsidian';
+import { sketchInk } from './sketchInks';
 import { t } from '../i18n';
 import { REFRESH_ASSETS } from '../services/assetEvents';
 import { AssetService } from '../services/AssetService';
@@ -34,7 +35,7 @@ export async function backToSketch(app: App): Promise<void> {
     if (preview.assetIds.length > 0) await AssetService.getInstance(app).deleteAssets(preview.assetIds);
     app.workspace.trigger(REFRESH_ASSETS);
     sketches.change({ preview: null });
-    takePen(app, sketch.scenePath, sketch.pen, sketch.tool);
+    takePen(app, sketch.scenePath, sketchInk(sketch.pen, sketch.brush), sketch.tool);
   } catch (error) {
     console.error('[Atlas] The map of a battlemap sketch could not be taken back', error);
     showNotice(t('tableStream.sketch.backFailed'));

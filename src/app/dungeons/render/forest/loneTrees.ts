@@ -39,7 +39,8 @@ export function loneTrees(dungeon: VisibleDungeon): LoneTree[] {
   // Off the roads and the bridges on them.
   const road = roadField(dungeon.floor.roads);
   const stairs = new Set(stairsAndAround(dungeon.floor.stairs));
-  const trees: LoneTree[] = [];
+  // The floor's own trees first (a sketched battlemap's), drawn as the others are; the scattered ones keep off them.
+  const trees: LoneTree[] = (dungeon.floor.trees ?? []).map((tree) => ({ x: tree.x, y: tree.y, radius: tree.radius, thick: tree.radius > 0.6 }));
   for (let j = Math.floor(bounds.minY); j < bounds.maxY; j++) {
     for (let i = Math.floor(bounds.minX); i < bounds.maxX; i++) {
       if (hash2(i, j, seed + 977) > CHANCE) continue;

@@ -10,14 +10,11 @@ import { presentTab } from '../services/PlayerWindowPresenter';
 import { PlayerWindowService } from '../services/PlayerWindowService';
 import { presentedSceneOf } from '../services/presentedScene';
 import { showNotice } from '../ui/notice';
-import { SKETCH_SHEETS } from './sketchInks';
+import { sketchSheet } from './sketchInks';
 import { sketchModel } from './sketchModel';
 import { discardSketch } from './sketchSession';
 import { sketchStateOf } from './sketchState';
 import { drawnStrokes, viewOfScene } from './sketchView';
-
-/** The map style a sketch is drawn in: the dungeon generator's Ink. */
-const SKETCH_STYLE = 'print';
 
 /** The ids of every asset the collection holds. */
 async function assetIds(assetService: AssetService, collectionId: string): Promise<Set<string>> {
@@ -47,7 +44,7 @@ export async function finishSketch(app: App): Promise<void> {
     await view.switchToTab(tab.id);
     const state = view.getStore().getState();
     if (!state.mapLoaded || state.mapPath !== sketch.scenePath) throw new Error('The sketch scene is not shown');
-    const model = sketchModel(drawnStrokes(view), sketch.kind, SKETCH_SHEETS[sketch.size]);
+    const model = sketchModel(drawnStrokes(view), sketch.kind, sketchSheet(sketch.size, sketch.display));
     if (!model) {
       showNotice(t('tableStream.sketch.noFloor'));
       return;
@@ -60,7 +57,7 @@ export async function finishSketch(app: App): Promise<void> {
       name: t('tableStream.sketch.mapName'),
       request: { seed: model.seed, tags: [], floors: 1 },
       model,
-      style: dungeonStyle(SKETCH_STYLE),
+      style: dungeonStyle(sketch.look),
       view: DEFAULT_VIEW,
       collectionId,
       plain: true,

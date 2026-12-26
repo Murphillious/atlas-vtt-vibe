@@ -12,13 +12,15 @@ import { AssetThumbnailService, THUMBNAIL_SPEC } from '../services/AssetThumbnai
 import { presentTab } from '../services/PlayerWindowPresenter';
 import { PlayerWindowService } from '../services/PlayerWindowService';
 import { showNotice } from '../ui/notice';
-import { sketchCellPx, sketchInk, type SketchBrush, type SketchKind, type SketchPen, type SketchSize, type SketchTool } from './sketchInks';
+import type { DungeonStyleId } from '../dungeons/styleCatalog';
+import { sketchCellPx, sketchInk, type SketchBrush, type SketchDisplay, type SketchKind, type SketchPen, type SketchSize, type SketchTool } from './sketchInks';
 import { sketchPaper } from './sketchPaper';
 import { sketchStateOf } from './sketchState';
 import { drawnStrokes, viewOfScene, viewShowing } from './sketchView';
 
 /** The sheet a sketch starts on. */
 const START_SIZE: SketchSize = 'medium';
+const START_DISPLAY: SketchDisplay = '55';
 
 /** The collection a sketch's scenes go to: the one of the scene the GM is on, else the default one. */
 function collectionFor(app: App, assetService: AssetService): string {
@@ -69,13 +71,13 @@ export async function startSketch(app: App): Promise<void> {
       collection,
       baseName: t('tableStream.sketch.sheetName'),
       maps: [{ image, name: (scene) => scene }],
-      content: (paths) => mapSceneFile(settings, sheetPath = paths[0]!, { grid: { size: sketchCellPx(START_SIZE), offsetX: 0, offsetY: 0, visible: true }, walls: {}, lights: {}, lighting: { enabled: false, ambient: 1 } }),
+      content: (paths) => mapSceneFile(settings, sheetPath = paths[0]!, { grid: { size: sketchCellPx(START_SIZE, START_DISPLAY), offsetX: 0, offsetY: 0, visible: true }, walls: {}, lights: {}, lighting: { enabled: false, ambient: 1 } }),
     });
     if (!written.ok) throw new Error(written.problem);
     app.workspace.trigger(REFRESH_ASSETS);
     if (!(await openCreatedScene(app, written.scenePath, written.name))) return;
     const before = viewOfScene(app, written.scenePath)?.getStore().getState();
-    sketches.set({ scenePath: written.scenePath, sheetPath, kind: 'cave', size: START_SIZE, pen: 'wall', brush: 'foliage', tool: 'free', busy: false, preview: null, before: before ? { drawTool: before.drawTool, tool: before.activeTool } : null });
+    sketches.set({ scenePath: written.scenePath, sheetPath, kind: 'cavern', look: 'print', size: START_SIZE, display: START_DISPLAY, pen: 'wall', brush: 'foliage', tool: 'free', busy: false, preview: null, before: before ? { drawTool: before.drawTool, tool: before.activeTool } : null });
     takePen(app, written.scenePath, sketchInk('wall', 'foliage'));
     await presentWhereShown(app, written.scenePath);
   } catch (error) {
@@ -88,6 +90,10 @@ export function setSketchKind(app: App, kind: SketchKind): void {
   if (!sketchStateOf(app).get()?.preview) sketchStateOf(app).change({ kind });
 }
 
+export function setSketchLook(app: App, look: DungeonStyleId): void {
+  if (!sketchStateOf(app).get()?.preview) sketchStateOf(app).change({ look });
+}
+
 /**
  * Gives the sheet more or fewer squares. The lines stay where they are on it and are read by the
  * new squares, so a sketch can be made finer or coarser after it was drawn.
@@ -98,8 +104,19 @@ export function setSketchSize(app: App, size: SketchSize): void {
   if (!sketch || sketch.busy || sketch.preview || sketch.size === size) return;
   const state = viewShowing(app, sketch.scenePath)?.getStore().getState();
   if (!state?.grid) return;
-  state.setGrid({ ...state.grid, size: sketchCellPx(size) });
+  state.setGrid({ ...state.grid, size: sketchCellPx(size, sketch.display) });
   sketches.change({ size });
+}
+
+/** Makes the map for another display: the large sheet's squares are an inch on it. */
+export function setSketchDisplay(app: App, display: SketchDisplay): void {
+  const sketches = sketchStateOf(app);
+  const sketch = sketches.get();
+  if (!sketch || sketch.busy || sketch.preview || sketch.display === display) return;
+  const state = viewShowing(app, sketch.scenePath)?.getStore().getState();
+  if (!state?.grid) return;
+  state.setGrid({ ...state.grid, size: sketchCellPx(sketch.size, display) });
+  sketches.change({ display });
 }
 
 /** Takes another pen, in the GM's Draw tool and for the table alike. */

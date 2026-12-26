@@ -1,7 +1,8 @@
 import type { App } from 'obsidian';
 import type { DrawToolChoices } from '../annotations/annotationTypes';
+import type { DungeonStyleId } from '../dungeons/styleCatalog';
 import type { ViewState } from '../types/viewState';
-import type { SketchBrush, SketchKind, SketchPen, SketchSize, SketchTool } from './sketchInks';
+import type { SketchBrush, SketchDisplay, SketchKind, SketchPen, SketchSize, SketchTool } from './sketchInks';
 
 /** A battlemap sketch under way: the scratch scene it is drawn on, what it becomes and the pen in hand. */
 export interface RunningSketch {
@@ -10,8 +11,12 @@ export interface RunningSketch {
   /** The image of the sheet it is drawn on, which goes with the scratch scene. */
   readonly sheetPath: string;
   readonly kind: SketchKind;
+  /** The look the map is drawn in: one of the dungeon generator's styles. */
+  readonly look: DungeonStyleId;
   /** How many squares the sheet has. */
   readonly size: SketchSize;
+  /** The display the map is made for, which the large sheet's squares are an inch on. */
+  readonly display: SketchDisplay;
   readonly pen: SketchPen;
   /** What the brush pen sets down. */
   readonly brush: SketchBrush;
@@ -42,7 +47,7 @@ export class SketchState {
   }
 
   /** Changes the sketch under way; nothing without one. */
-  change(changes: Partial<Pick<RunningSketch, 'kind' | 'size' | 'pen' | 'brush' | 'tool' | 'busy' | 'preview'>>): void {
+  change(changes: Partial<Pick<RunningSketch, 'kind' | 'look' | 'size' | 'display' | 'pen' | 'brush' | 'tool' | 'busy' | 'preview'>>): void {
     if (this.sketch) this.set({ ...this.sketch, ...changes });
   }
 

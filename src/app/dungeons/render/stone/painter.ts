@@ -16,6 +16,7 @@ import { drawPools } from './water';
 import { drawWeathering } from './weathering';
 import { drawHouseMass } from '../house/houseWalls';
 import { groundsPainter } from '../grounds';
+import { drawFloorTrees } from '../grounds/floorTrees';
 import { stoneGroundsPaint } from '../grounds/stonePaint';
 import { stoneGrowth } from './growth';
 import { type CaveGroundPainting, type CaveGroundPart, builtSurround, caveGround } from '../cave/caveArt';
@@ -62,4 +63,5 @@ export function paintStone(scene: ArtScene): void {
   drawPassages(hand);
   drawTerrainOpenings(hand);
   grounds.standing();
+  drawFloorTrees(hand, () => stoneGroundsPaint(hand, c));
 }

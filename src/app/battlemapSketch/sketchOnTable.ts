@@ -5,7 +5,7 @@ import type { SketchAct, SketchBoard } from '../tableStream/streamProtocol';
 import { finishSketch } from './finishSketch';
 import { eraseSketchAt } from './sketchErase';
 import { sketchInk, type SheetPoint } from './sketchInks';
-import { cancelSketch, setSketchBrush, setSketchKind, setSketchPen, setSketchSize, setSketchTool, undoSketchStroke } from './sketchSession';
+import { cancelSketch, setSketchBrush, setSketchDisplay, setSketchKind, setSketchLook, setSketchPen, setSketchSize, setSketchTool, undoSketchStroke } from './sketchSession';
 import { backToSketch, keepSketchMap } from './sketchPreview';
 import { sketchStateOf, type RunningSketch } from './sketchState';
 
@@ -38,7 +38,7 @@ export function sketchBoardLink(app: App): { state(): SketchBoard; onChange(list
   return {
     state: () => {
       const sketch = tableSketch(app);
-      return { on: sketch !== null, kind: sketch?.kind ?? 'cave', size: sketch?.size ?? 'medium', tool: sketch?.tool ?? 'free', pen: sketch?.pen ?? 'wall', brush: sketch?.brush ?? 'foliage', busy: sketch?.busy ?? false, preview: sketch?.preview != null };
+      return { on: sketch !== null, kind: sketch?.kind ?? 'cavern', look: sketch?.look ?? 'print', size: sketch?.size ?? 'medium', display: sketch?.display ?? '55', tool: sketch?.tool ?? 'free', pen: sketch?.pen ?? 'wall', brush: sketch?.brush ?? 'foliage', busy: sketch?.busy ?? false, preview: sketch?.preview != null };
     },
     onChange: (listener) => {
       const stopSketch = sketchStateOf(app).subscribe(listener);
@@ -51,6 +51,8 @@ export function sketchBoardLink(app: App): { state(): SketchBoard; onChange(list
     act: (act) => {
       if (tableSketch(app) === null) return;
       if (act.do === 'kind') setSketchKind(app, act.value);
+      else if (act.do === 'look') setSketchLook(app, act.value);
+      else if (act.do === 'display') setSketchDisplay(app, act.value);
       else if (act.do === 'size') setSketchSize(app, act.value);
       else if (act.do === 'pen') setSketchPen(app, act.value);
       else if (act.do === 'brush') setSketchBrush(app, act.value);

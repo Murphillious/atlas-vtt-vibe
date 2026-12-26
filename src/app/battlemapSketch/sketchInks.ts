@@ -4,8 +4,12 @@
  * told by its ink, so a mouse in the GM's view and a pen on the board draw the same sketch.
  */
 
-/** What the finished map is: a cave (organic walls) or a building (straight walls on the grid lines). */
-export type SketchKind = 'cave' | 'building';
+/**
+ * What the finished map is, each one of the dungeon generator's themes: a fortress (walls of whole
+ * squares of rock, on the grid lines), a mansion (thin walls on the squares' edges), a cavern (organic
+ * walls) or a forest (glades in the woods).
+ */
+export type SketchKind = 'fortress' | 'mansion' | 'cavern' | 'forest';
 
 /** What a line means: a wall, a rock, what the brush in hand sets down, an open passage or a door. */
 export type SketchPen = 'wall' | 'rock' | 'brush' | 'opening' | 'door';
@@ -20,7 +24,7 @@ export type SketchTool = 'free' | 'line' | 'square' | 'eraser';
 
 export const SKETCH_TOOLS: readonly SketchTool[] = ['free', 'line', 'square', 'eraser'];
 
-export const SKETCH_KINDS: readonly SketchKind[] = ['cave', 'building'];
+export const SKETCH_KINDS: readonly SketchKind[] = ['fortress', 'mansion', 'cavern', 'forest'];
 export const SKETCH_PENS: readonly SketchPen[] = ['wall', 'rock', 'brush', 'opening', 'door'];
 
 /** How many squares the sheet has: fewer and larger ones for a skirmish in one room, more and smaller ones for a wider place. */
@@ -28,18 +32,38 @@ export type SketchSize = 'small' | 'medium' | 'large';
 
 export const SKETCH_SIZES: readonly SketchSize[] = ['small', 'medium', 'large'];
 
-/** The sheet of each size, in squares: always 16:9, as a widescreen display shows it whole. */
-export const SKETCH_SHEETS: Readonly<Record<SketchSize, { readonly columns: number; readonly rows: number }>> = {
-  small: { columns: 16, rows: 9 },
-  medium: { columns: 32, rows: 18 },
-  large: { columns: 48, rows: 27 },
-};
+/** The display the map is made for: a 16:9 one of 46 or 55 inches, so its squares come out a known size on it. */
+export type SketchDisplay = '46' | '55';
+
+export const SKETCH_DISPLAYS: readonly SketchDisplay[] = ['46', '55'];
+
+/** How wide a 16:9 display's picture is, in inches. */
+const displayWidth = (display: SketchDisplay): number => (Number(display) * 16) / Math.hypot(16, 9);
+
+/** A sheet in squares; its rows need not be whole (a 46 inch display is 22½ inches high). */
+export interface SketchSheet {
+  readonly columns: number;
+  readonly rows: number;
+}
+
+/**
+ * The sheet of a size on a display, in squares, always 16:9 as a widescreen display shows it whole.
+ * The large sheet's squares are one inch on the display, for miniatures: 48 across 55 inches, 40
+ * across 46. The others are the same on either.
+ */
+export function sketchSheet(size: SketchSize, display: SketchDisplay): SketchSheet {
+  const columns = size === 'small' ? 16 : size === 'medium' ? 32 : display === '46' ? 40 : 48;
+  return { columns, rows: (columns * 9) / 16 };
+}
+
+/** How large a square of the sheet is on the display, in inches. */
+export const sketchSquareInches = (size: SketchSize, display: SketchDisplay): number => displayWidth(display) / sketchSheet(size, display).columns;
 
 /** The sheet's picture in pixels, whatever its size: every size's squares are whole pixels of it, so a line keeps its place when the size changes. */
 export const SKETCH_SHEET_PX = { width: 3360, height: 1890 } as const;
 
-/** Pixels a square of the sheet has at `size`. */
-export const sketchCellPx = (size: SketchSize): number => SKETCH_SHEET_PX.width / SKETCH_SHEETS[size].columns;
+/** Pixels a square of the sheet has. */
+export const sketchCellPx = (size: SketchSize, display: SketchDisplay): number => SKETCH_SHEET_PX.width / sketchSheet(size, display).columns;
 
 /** Each pen's ink: ones the table's pencil has, so a board needs no new colours. */
 export const SKETCH_INKS: Readonly<Record<SketchPen, string>> = {
@@ -92,6 +116,7 @@ export interface SketchStroke {
 
 export const isSketchSize = (value: unknown): value is SketchSize => value === 'small' || value === 'medium' || value === 'large';
 export const isSketchTool = (value: unknown): value is SketchTool => value === 'free' || value === 'line' || value === 'square' || value === 'eraser';
-export const isSketchKind = (value: unknown): value is SketchKind => value === 'cave' || value === 'building';
+export const isSketchKind = (value: unknown): value is SketchKind => SKETCH_KINDS.some((kind) => kind === value);
+export const isSketchDisplay = (value: unknown): value is SketchDisplay => value === '46' || value === '55';
 export const isSketchPen = (value: unknown): value is SketchPen => value === 'wall' || value === 'rock' || value === 'brush' || value === 'opening' || value === 'door';
 export const isSketchBrush = (value: unknown): value is SketchBrush => SKETCH_BRUSHES.some((brush) => brush === value);

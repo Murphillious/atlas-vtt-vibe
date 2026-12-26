@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SKETCH_SHEETS, SKETCH_SHEET_PX, SKETCH_SIZES, sketchCellPx, markOfInk, SKETCH_INKS, type SheetPoint, type SketchStroke, SKETCH_BRUSHES, SKETCH_BRUSH_INKS, type SketchBrush } from '../../../src/app/battlemapSketch/sketchInks';
+import { sketchSheet, SKETCH_KINDS, SKETCH_DISPLAYS, sketchSquareInches, type SketchKind, SKETCH_SHEET_PX, SKETCH_SIZES, sketchCellPx, markOfInk, SKETCH_INKS, type SheetPoint, type SketchStroke, SKETCH_BRUSHES, SKETCH_BRUSH_INKS, type SketchBrush } from '../../../src/app/battlemapSketch/sketchInks';
 import { lineNear } from '../../../src/app/battlemapSketch/sketchErase';
 import { sketchScenery } from '../../../src/app/battlemapSketch/sketchBrushes';
 import { sketchModel } from '../../../src/app/battlemapSketch/sketchModel';
@@ -12,7 +12,7 @@ import { DEFAULT_VIEW } from '../../../src/app/dungeons/style';
 import { dungeonStyle } from '../../../src/app/dungeons/styleCatalog';
 import { emptyModel } from '../../fixtures/dungeonModelBuilder';
 
-const SIZE = SKETCH_SHEETS.medium;
+const SIZE = sketchSheet('medium', '55');
 const INK = dungeonStyle('print');
 
 /** A rectangle's outline as one closed line, wobbling a little as a hand does. */
@@ -88,31 +88,31 @@ describe('the floor a sketch encloses', () => {
 
 describe('the dungeon a sketch makes', () => {
   it('is nothing without floor', () => {
-    expect(sketchModel([], 'cave', SIZE)).toBeNull();
-    expect(sketchModel([wall([{ x: 3, y: 3 }, { x: 9, y: 3 }])], 'cave', SIZE)).toBeNull();
+    expect(sketchModel([], 'cavern', SIZE)).toBeNull();
+    expect(sketchModel([wall([{ x: 3, y: 3 }, { x: 9, y: 3 }])], 'cavern', SIZE)).toBeNull();
   });
 
   it('is a cave or a building of one floor on the whole sheet', () => {
     const strokes = [wall(loop(4, 3, 12, 9))];
-    const cave = sketchModel(strokes, 'cave', SIZE)!;
-    const building = sketchModel(strokes, 'building', SIZE)!;
+    const cave = sketchModel(strokes, 'cavern', SIZE)!;
+    const building = sketchModel(strokes, 'fortress', SIZE)!;
     expect(cave.floors).toHaveLength(1);
     expect(cave.floors[0]!.cave).toBeDefined();
     expect(cave.theme).toBe('cavern');
     expect(building.floors[0]!.cave).toBeUndefined();
     expect(cave.frame).toEqual({ x: 0, y: 0, w: 32, h: 18 });
-    expect(cave.seed).toBe(sketchModel(strokes, 'cave', SIZE)!.seed);
+    expect(cave.seed).toBe(sketchModel(strokes, 'cavern', SIZE)!.seed);
   });
 
   it('has a room per piece of floor, ids as indices', () => {
-    const model = sketchModel([wall(loop(4, 3, 10, 9)), wall(loop(14, 3, 20, 9))], 'building', SIZE)!;
+    const model = sketchModel([wall(loop(4, 3, 10, 9)), wall(loop(14, 3, 20, 9))], 'fortress', SIZE)!;
     const { rooms } = model.floors[0]!;
     expect(rooms.map((room) => room.id)).toEqual([0, 1]);
     expect(rooms.map((room) => room.cells!.length)).toEqual([36, 36]);
   });
 
   it('is drawn 16:9 whatever its floor, and only a framed dungeon is', () => {
-    const model = sketchModel([wall(loop(4, 3, 7, 6))], 'cave', SIZE)!;
+    const model = sketchModel([wall(loop(4, 3, 7, 6))], 'cavern', SIZE)!;
     expect(mapLayout(model, 150)).toMatchObject({ originCell: { x: 0, y: 0 }, widthPx: 4800, heightPx: 2700 });
     const { frame: _frame, ...free } = model;
     expect(mapLayout({ ...emptyModel(1), ...free }, 150).widthPx).not.toBe(4800);
@@ -121,7 +121,7 @@ describe('the dungeon a sketch makes', () => {
   it('joins two rooms through the wall between them with a door or an open passage', () => {
     const strokes = [wall(loop(4, 3, 12, 9)), wall([{ x: 8.5, y: 3 }, { x: 8.5, y: 9 }])];
     for (const pen of ['door', 'opening'] as const) {
-      const model = sketchModel([...strokes, { pen, points: [{ x: 8.2, y: 5.5 }, { x: 8.8, y: 5.5 }] }], 'building', SIZE)!;
+      const model = sketchModel([...strokes, { pen, points: [{ x: 8.2, y: 5.5 }, { x: 8.8, y: 5.5 }] }], 'fortress', SIZE)!;
       const floor = model.floors[0]!;
       expect(floor.rooms).toHaveLength(2);
       expect(floor.doors).toEqual([{ x: 8, y: 5, dir: { x: 1, y: 0 }, kind: pen, from: 0, to: 1 }]);
@@ -134,10 +134,10 @@ describe('the dungeon a sketch makes', () => {
       { x: 4, y: 3 }, { x: 9, y: 3 }, { x: 9, y: 5 }, { x: 14, y: 5 }, { x: 14, y: 3 }, { x: 19, y: 3 }, { x: 19, y: 9 },
       { x: 14, y: 9 }, { x: 14, y: 6 }, { x: 9, y: 6 }, { x: 9, y: 9 }, { x: 4, y: 9 }, { x: 4, y: 3 },
     ]);
-    const open = sketchModel([outline, { pen: 'opening', points: [{ x: 11.5, y: 5.2 }, { x: 11.5, y: 5.8 }] }], 'cave', SIZE)!;
+    const open = sketchModel([outline, { pen: 'opening', points: [{ x: 11.5, y: 5.2 }, { x: 11.5, y: 5.8 }] }], 'cavern', SIZE)!;
     expect(open.floors[0]!.rooms).toHaveLength(1);
     expect(open.floors[0]!.doors).toEqual([]);
-    const closed = sketchModel([outline, { pen: 'door', points: [{ x: 11.5, y: 5.2 }, { x: 11.5, y: 5.8 }] }], 'cave', SIZE)!;
+    const closed = sketchModel([outline, { pen: 'door', points: [{ x: 11.5, y: 5.2 }, { x: 11.5, y: 5.8 }] }], 'cavern', SIZE)!;
     const floor = closed.floors[0]!;
     expect(floor.rooms).toHaveLength(2);
     expect(floor.doors).toHaveLength(1);
@@ -149,13 +149,13 @@ describe('the dungeon a sketch makes', () => {
   it('makes an entrance of a mark on the outer wall, drawn from inside or outside', () => {
     const strokes = [wall(loop(4, 3, 12, 9))];
     for (const y of [2.6, 3.3]) {
-      const model = sketchModel([...strokes, { pen: 'opening', points: [{ x: 6.2, y }, { x: 6.8, y }] }], 'building', SIZE)!;
+      const model = sketchModel([...strokes, { pen: 'opening', points: [{ x: 6.2, y }, { x: 6.8, y }] }], 'fortress', SIZE)!;
       expect(model.floors[0]!.doors).toEqual([{ x: 6, y: 2, dir: { x: 0, y: 1 }, kind: 'opening', from: null, to: 0 }]);
     }
   });
 
   it('puts a boulder in the room it lies in', () => {
-    const model = sketchModel([wall(loop(4, 3, 12, 9)), { pen: 'rock', points: [{ x: 10.4, y: 4.4 }, { x: 10.6, y: 4.6 }] }], 'cave', SIZE)!;
+    const model = sketchModel([wall(loop(4, 3, 12, 9)), { pen: 'rock', points: [{ x: 10.4, y: 4.4 }, { x: 10.6, y: 4.6 }] }], 'cavern', SIZE)!;
     expect(model.floors[0]!.props).toMatchObject([{ kind: 'boulder', room: 0 }]);
   });
 });
@@ -168,7 +168,7 @@ describe('a sketched dungeon in the generator', () => {
     { pen: 'opening', points: [{ x: 6.5, y: 2.5 }] },
   ];
 
-  for (const kind of ['cave', 'building'] as const) {
+  for (const kind of ['cavern', 'fortress', 'mansion'] as const) {
     it(`draws a ${kind}'s floor where it was sketched and walls it round`, () => {
       const model = sketchModel(strokes, kind, SIZE)!;
       const { floors } = visibleFloor(model, DEFAULT_VIEW);
@@ -186,7 +186,7 @@ describe('a sketched dungeon in the generator', () => {
   }
 
   it('survives the way to the worker', () => {
-    const model = sketchModel(strokes, 'cave', SIZE)!;
+    const model = sketchModel(strokes, 'cavern', SIZE)!;
     expect(JSON.parse(JSON.stringify(model))).toEqual(model);
   });
 });
@@ -203,10 +203,10 @@ describe('the inks', () => {
 describe('the sheet\'s sizes', () => {
   it('are all 16:9, with squares of whole pixels that fill the one picture', () => {
     for (const size of SKETCH_SIZES) {
-      const { columns, rows } = SKETCH_SHEETS[size];
+      const { columns, rows } = sketchSheet(size, '55');
       expect(columns * 9).toBe(rows * 16);
-      expect(Number.isInteger(sketchCellPx(size))).toBe(true);
-      expect([columns * sketchCellPx(size), rows * sketchCellPx(size)]).toEqual([SKETCH_SHEET_PX.width, SKETCH_SHEET_PX.height]);
+      expect(Number.isInteger(sketchCellPx(size, '55'))).toBe(true);
+      expect([columns * sketchCellPx(size, '55'), rows * sketchCellPx(size, '55')]).toEqual([SKETCH_SHEET_PX.width, SKETCH_SHEET_PX.height]);
     }
   });
 
@@ -214,8 +214,8 @@ describe('the sheet\'s sizes', () => {
     // A loop over the middle half of the sheet, in pixels of its picture
     const loop = [[840, 472], [2520, 472], [2520, 1418], [840, 1418], [840, 472]] as const;
     const floors = SKETCH_SIZES.map((size) => {
-      const cell = sketchCellPx(size);
-      return sketchModel([{ pen: 'wall', points: loop.map(([x, y]) => ({ x: x / cell, y: y / cell })) }], 'building', SKETCH_SHEETS[size])?.floors[0]?.rooms[0]?.cells?.length ?? 0;
+      const cell = sketchCellPx(size, '55');
+      return sketchModel([{ pen: 'wall', points: loop.map(([x, y]) => ({ x: x / cell, y: y / cell })) }], 'fortress', sketchSheet(size, '55'))?.floors[0]?.rooms[0]?.cells?.length ?? 0;
     });
     expect(floors[0]).toBeGreaterThan(0);
     expect(floors[1]).toBeGreaterThan(floors[0]! * 3);
@@ -255,8 +255,8 @@ describe('brush marks', () => {
   });
 
   it('are nothing without the brush pen, and never a wall, rock or door', () => {
-    const bare = sketchModel([outline], 'cave', SIZE)!;
-    const grown = sketchModel([outline, mark('foliage', [{ x: 8.5, y: 7.5 }]), mark('foliage', [{ x: 20, y: 5 }, { x: 22, y: 5.5 }, { x: 21, y: 7 }, { x: 20, y: 5 }])], 'cave', SIZE)!;
+    const bare = sketchModel([outline], 'cavern', SIZE)!;
+    const grown = sketchModel([outline, mark('foliage', [{ x: 8.5, y: 7.5 }]), mark('foliage', [{ x: 20, y: 5 }, { x: 22, y: 5.5 }, { x: 21, y: 7 }, { x: 20, y: 5 }])], 'cavern', SIZE)!;
     expect(grown.floors[0]!.trees).toEqual([{ x: 8.5, y: 7.5, radius: 0.5 }, { x: 21, y: 6, radius: 1 }]);
     expect(grown.floors[0]!.rooms).toEqual(bare.floors[0]!.rooms);
     expect(grown.floors[0]!.doors).toEqual([]);
@@ -265,7 +265,7 @@ describe('brush marks', () => {
   });
 
   it('set the pieces of the generator on the floor, one for a dot and a row along a line, and none in the rock', () => {
-    const model = sketchModel([outline, mark('statue', [{ x: 8.5, y: 7.5 }]), mark('mushrooms', [{ x: 6, y: 10.5 }, { x: 12, y: 10.5 }]), mark('well', [{ x: 25.5, y: 4.5 }])], 'building', SIZE)!;
+    const model = sketchModel([outline, mark('statue', [{ x: 8.5, y: 7.5 }]), mark('mushrooms', [{ x: 6, y: 10.5 }, { x: 12, y: 10.5 }]), mark('well', [{ x: 25.5, y: 4.5 }])], 'fortress', SIZE)!;
     const props = model.floors[0]!.props;
     expect(props.map((prop) => prop.kind)).toEqual(['statue', 'mushrooms', 'mushrooms', 'mushrooms', 'mushrooms', 'mushrooms']);
     expect(props[0]).toMatchObject({ x: 8.5, y: 7.5, scale: 1, room: 0 });
@@ -273,11 +273,59 @@ describe('brush marks', () => {
   });
 
   it('of the pillar brush are columns, of the water brush pools whose squares of floor are under water', () => {
-    const model = sketchModel([outline, mark('pillar', [{ x: 6.5, y: 5.5 }]), mark('pillar', [{ x: 1.5, y: 1.5 }]), mark('water', [{ x: 12.5, y: 8.5 }]), mark('water', [{ x: 8, y: 6 }, { x: 11, y: 6 }, { x: 11, y: 9 }, { x: 8, y: 9 }, { x: 8, y: 6 }])], 'cave', SIZE)!;
+    const model = sketchModel([outline, mark('pillar', [{ x: 6.5, y: 5.5 }]), mark('pillar', [{ x: 1.5, y: 1.5 }]), mark('water', [{ x: 12.5, y: 8.5 }]), mark('water', [{ x: 8, y: 6 }, { x: 11, y: 6 }, { x: 11, y: 9 }, { x: 8, y: 9 }, { x: 8, y: 6 }])], 'cavern', SIZE)!;
     const floor = model.floors[0]!;
     expect(floor.columns).toEqual([{ x: 6.5, y: 5.5, radius: 0.35, square: false, shattered: false }]);
     expect(floor.water.map((pool) => pool.outline.length)).toEqual([20, 5]);
     expect(floor.waterCells).toEqual(expect.arrayContaining([{ x: 12, y: 8 }, { x: 8, y: 6 }, { x: 10, y: 8 }]));
     expect(floor.waterCells.length).toBe(10);
+  });
+});
+
+describe('the four styles and the two displays', () => {
+  const two: SketchStroke[] = [
+    { pen: 'wall', points: [{ x: 3, y: 3 }, { x: 9, y: 3 }, { x: 9, y: 9 }, { x: 3, y: 9 }, { x: 3, y: 3 }] },
+    { pen: 'wall', points: [{ x: 9, y: 3 }, { x: 15, y: 3 }, { x: 15, y: 9 }, { x: 9, y: 9 }] },
+    { pen: 'door', points: [{ x: 9.5, y: 5.5 }] },
+  ];
+
+  it('are the generator\u2019s themes, each with the floor its renderer reads', () => {
+    const made = Object.fromEntries(SKETCH_KINDS.map((kind) => [kind, sketchModel(two, kind, SIZE)!]));
+    expect(SKETCH_KINDS.map((kind) => made[kind]!.theme)).toEqual(['fortress', 'mansion', 'cavern', 'forest']);
+    const flags = (kind: SketchKind): unknown[] => [made[kind]!.floors[0]!.cave !== undefined, made[kind]!.floors[0]!.forest, made[kind]!.floors[0]!.walls];
+    expect([flags('fortress'), flags('mansion'), flags('cavern'), flags('forest')]).toEqual([[false, undefined, undefined], [false, undefined, 'edges'], [true, undefined, undefined], [true, true, undefined]]);
+  });
+
+  it('give a mansion its door on the edge of a square, the square floor of the room it leads into', () => {
+    const fortress = sketchModel(two, 'fortress', SIZE)!.floors[0]!;
+    const mansion = sketchModel(two, 'mansion', SIZE)!.floors[0]!;
+    expect(fortress.doors).toEqual([{ x: 9, y: 5, dir: { x: 1, y: 0 }, kind: 'door', from: 0, to: 1 }]);
+    expect(mansion.doors).toEqual([{ x: 8, y: 5, dir: { x: 1, y: 0 }, kind: 'door', from: 0, to: 1, edge: true }]);
+    expect(mansion.rooms[1]!.cells).toContainEqual({ x: 9, y: 5 });
+    expect(fortress.rooms[1]!.cells).not.toContainEqual({ x: 9, y: 5 });
+  });
+
+  it('give a forest no door: a way marked through the trees joins the glades', () => {
+    const forest = sketchModel(two, 'forest', SIZE)!.floors[0]!;
+    expect(forest.doors).toEqual([]);
+    expect(forest.rooms).toHaveLength(1);
+    expect(forest.rooms[0]!.cells).toContainEqual({ x: 9, y: 5 });
+  });
+
+  it('make the large sheet of squares an inch on the display, 16:9 on either', () => {
+    expect([sketchSheet('large', '55'), sketchSheet('large', '46'), sketchSheet('medium', '46'), sketchSheet('small', '46')]).toEqual([{ columns: 48, rows: 27 }, { columns: 40, rows: 22.5 }, { columns: 32, rows: 18 }, { columns: 16, rows: 9 }]);
+    for (const display of SKETCH_DISPLAYS) {
+      expect(sketchSquareInches('large', display)).toBeCloseTo(1, 1);
+      expect(Number.isInteger(sketchCellPx('large', display))).toBe(true);
+    }
+    expect(sketchSquareInches('medium', '46')).toBeCloseTo(1.25, 1);
+    expect(sketchSquareInches('medium', '55')).toBeCloseTo(1.5, 1);
+  });
+
+  it('read a sheet whose last row is half a square, and frame the map on all of it', () => {
+    const sheet = sketchSheet('large', '46');
+    const model = sketchModel([{ pen: 'wall', points: [{ x: 3, y: 16 }, { x: 12, y: 16 }, { x: 12, y: 22.4 }, { x: 3, y: 22.4 }, { x: 3, y: 16 }] }], 'fortress', sheet)!;
+    expect(model.frame).toEqual({ x: 0, y: 0, w: 40, h: 22.5 });
+    expect(Math.max(...model.floors[0]!.rooms[0]!.cells!.map((c) => c.y))).toBe(21);
   });
 });

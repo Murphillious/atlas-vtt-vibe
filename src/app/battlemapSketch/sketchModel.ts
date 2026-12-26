@@ -126,21 +126,34 @@ function seedOf(strokes: readonly SketchStroke[]): number {
 
 /**
  * The dungeon a sketch draws on a sheet of `size` squares, or null where its walls enclose no
- * floor. A cave gets the generator's organic outline; a building's walls stand on the grid lines.
+ * floor. A cavern and a forest get the generator's organic outline; a fortress's walls are whole
+ * squares on the grid lines, a mansion's stand on the squares' edges.
  */
 export function sketchModel(strokes: readonly SketchStroke[], kind: SketchKind, size: SheetSize): DungeonModel | null {
-  const floor = sketchFloor(strokes, size);
-  const { doors: squares, cells } = doorsOf(strokes, floor);
+  // A sheet whose last row is half a square is read with that row whole: no floor lies in a sheet's outermost squares
+  const floor = sketchFloor(strokes, { columns: size.columns, rows: Math.ceil(size.rows) });
+  const marked = doorsOf(strokes, floor);
+  // A forest has no doors: a way marked through the trees is a gap in them, floor like the glades it joins
+  const squares = kind === 'forest' ? [] : marked.doors;
+  const cells = kind === 'forest' ? [...marked.cells, ...marked.doors.map((door) => ({ x: door.x, y: door.y }))] : marked.cells;
   if (cells.length === 0) return null;
-  const rooms = pieces(cells).map((piece, id) => roomOf(id, piece));
-  const roomAt = new Map(rooms.flatMap((room) => (room.cells ?? []).map((c) => [keyOf(c.x, c.y), room.id] as const)));
-  const room = (x: number, y: number): number | null => roomAt.get(keyOf(x, y)) ?? null;
+  const floors = pieces(cells);
+  const pieceAt = new Map(floors.flatMap((piece, id) => piece.map((c) => [keyOf(c.x, c.y), id] as const)));
+  const piece = (x: number, y: number): number | null => pieceAt.get(keyOf(x, y)) ?? null;
+  const house = kind === 'mansion';
   const doors: DungeonDoor[] = squares.flatMap((door): DungeonDoor[] => {
-    const to = room(door.x + door.dir.x, door.y + door.dir.y);
-    const from = door.between ? room(door.x - door.dir.x, door.y - door.dir.y) : null;
+    const to = piece(door.x + door.dir.x, door.y + door.dir.y);
+    const from = door.between ? piece(door.x - door.dir.x, door.y - door.dir.y) : null;
     if (to === null || (door.between && from === null)) return [];
-    return [{ x: door.x, y: door.y, dir: { x: unit(door.dir.x), y: unit(door.dir.y) }, kind: door.kind, from, to }];
+    const dir = { x: unit(door.dir.x), y: unit(door.dir.y) };
+    if (!house) return [{ x: door.x, y: door.y, dir, kind: door.kind, from, to }];
+    // A house's door stands on an edge, not in a square: its square is floor of the room it leads into, the door on that square's near edge
+    floors[to]!.push({ x: door.x, y: door.y });
+    return [{ x: door.x - dir.x, y: door.y - dir.y, dir, kind: door.kind, from, to, edge: true }];
   });
+  const rooms = floors.map((each, id) => roomOf(id, each));
+  const roomAt = new Map(rooms.flatMap((each) => (each.cells ?? []).map((c) => [keyOf(c.x, c.y), each.id] as const)));
+  const room = (x: number, y: number): number | null => roomAt.get(keyOf(x, y)) ?? null;
   const props: DungeonProp[] = floor.boulders.flatMap((boulder, index): DungeonProp[] => {
     const home = room(Math.floor(boulder.x), Math.floor(boulder.y));
     return home === null ? [] : [{ kind: 'boulder', x: boulder.x, y: boulder.y, rotation: (index * 2.399963) % (Math.PI * 2), scale: boulder.scale, room: home }];
@@ -156,13 +169,15 @@ export function sketchModel(strokes: readonly SketchStroke[], kind: SketchKind, 
     trees: scenery.trees,
     columns: scenery.columns.filter((column) => room(Math.floor(column.x), Math.floor(column.y)) !== null),
     rubble: [], cracks: [], water: scenery.water,
-    waterCells: cells.filter((cell) => scenery.water.some((pool) => insideOutline({ x: cell.x + 0.5, y: cell.y + 0.5 }, pool.outline))), stairs: [], terrain: [], growth: [],
-    ...(kind === 'cave' && { cave: { lane: [], heights: rooms.map(() => 0), faults: [], basins: [], streams: [], dams: [] } }),
+    waterCells: rooms.flatMap((each) => each.cells ?? []).filter((cell) => scenery.water.some((pool) => insideOutline({ x: cell.x + 0.5, y: cell.y + 0.5 }, pool.outline))), stairs: [], terrain: [], growth: [],
+    ...((kind === 'cavern' || kind === 'forest') && { cave: { lane: [], heights: rooms.map(() => 0), faults: [], basins: [], streams: [], dams: [] } }),
+    ...(kind === 'forest' && { forest: true as const }),
+    ...(house && { walls: 'edges' as const }),
   };
   return {
     version: DUNGEON_GENERATOR_VERSION,
     seed: seedOf(strokes),
-    theme: kind === 'cave' ? 'cavern' : 'fortress',
+    theme: kind,
     tags: [],
     floors: [plan],
     frame: { x: 0, y: 0, w: size.columns, h: size.rows },

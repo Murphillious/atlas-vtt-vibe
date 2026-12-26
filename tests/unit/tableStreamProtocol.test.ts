@@ -145,3 +145,18 @@ describe('the pencil a table page taps', () => {
     for (const text of ['{"t":"pencil"}', '{"t":"pencil","on":"yes"}', '{"t":"ink","ink":"red"}', '{"t":"ink","ink":"#E93147ff"}', '{"t":"ink"}']) expect(parsePageNote(text)).toBeNull();
   });
 });
+
+describe('the battlemap sketch a table page steers', () => {
+  it('is read as a room type, a pen, or one of its three buttons, and nothing else', () => {
+    expect(parsePageNote('{"t":"sketch","do":"kind","value":"building"}')).toEqual({ t: 'sketch', do: 'kind', value: 'building' });
+    expect(parsePageNote('{"t":"sketch","do":"pen","value":"door"}')).toEqual({ t: 'sketch', do: 'pen', value: 'door' });
+    for (const act of ['undo', 'done', 'cancel', 'back', 'keep']) expect(parsePageNote(JSON.stringify({ t: 'sketch', do: act, value: 'x' }))).toEqual({ t: 'sketch', do: act });
+    for (const text of ['{"t":"sketch"}', '{"t":"sketch","do":"kind","value":"tower"}', '{"t":"sketch","do":"pen"}', '{"t":"sketch","do":"pen","value":"cave"}', '{"t":"sketch","do":"erase"}']) expect(parsePageNote(text)).toBeNull();
+  });
+
+  it('has its buttons on the page, each naming what it asks for', () => {
+    const html = tablePageHtml();
+    for (const asked of ['kind:cave', 'kind:building', 'pen:wall', 'pen:rock', 'pen:opening', 'pen:door', 'undo', 'cancel', 'done']) expect(html).toContain(`data-sketch="${asked}"`);
+    expect(html).toContain('tableSketchControls:');
+  });
+});

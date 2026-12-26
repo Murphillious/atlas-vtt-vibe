@@ -4,7 +4,7 @@ import type { StreamHttpModule } from './nodeModules';
 import { OverlayMirror, type OverlayStyles } from './overlayMirror';
 import { encodeShownImage, type BoardImage } from './shownImage';
 import { streamScreenFor, type TableStreamLayout } from './streamLayout';
-import { encodeStreamFrame, OVERLAY_PARTS, parsePageNote, STREAM_CODEC, STREAM_HALF, type OverlayPart, type PencilState, type PicturePoint, type StreamNote } from './streamProtocol';
+import { encodeStreamFrame, OVERLAY_PARTS, parsePageNote, STREAM_CODEC, STREAM_HALF, type OverlayPart, type PencilState, type PicturePoint, type SketchAct, type SketchBoard, type StreamNote } from './streamProtocol';
 import { showDiceAtRest } from './restingDice';
 import { tablePageHtml } from './tablePage';
 import { TableStreamServer, type StreamClient, type StreamClientHandler } from './TableStreamServer';
@@ -62,6 +62,8 @@ export interface TableStreamDeps {
   onImageChange(listener: () => void): () => void;
   /** An image as a board is sent it; null for one that cannot be drawn. */
   boardImage(blob: Blob): Promise<BoardImage | null>;
+  /** The battlemap sketch, whose buttons the page shows: how it stands, every change of that, and what a button asked for. */
+  readonly sketch: { state(): SketchBoard; onChange(listener: () => void): () => void; act(act: SketchAct): void };
   /** How the picture lies on the board. */
   layout(): TableStreamLayout;
   now(): number;
@@ -189,11 +191,14 @@ export class TableStream {
     this.tell({ t: 'status', text: 'The player window is open. Waiting for its first picture.' });
     const stopFrames = streamed.onMirrored((canvas) => this.frame(canvas));
     const stopPencil = streamed.onPencilChange(() => this.tellPencil());
+    const stopSketch = this.deps.sketch.onChange(() => this.tellSketch());
     this.stopHearing = () => {
       stopFrames();
       stopPencil();
+      stopSketch();
     };
     this.tellPencil();
+    this.tellSketch();
     streamed.requestStreamFrame();
     this.watch();
   }
@@ -262,6 +267,8 @@ export class TableStream {
       this.streamed?.setPencil(note.on);
     } else if (note.t === 'ink') {
       this.streamed?.pickPencilInk(note.ink);
+    } else if (note.t === 'sketch') {
+      this.deps.sketch.act(note);
     } else if (note.t === 'error') {
       console.warn('[Atlas] The table page could not decode the stream:', note.message);
     } else {
@@ -393,6 +400,10 @@ export class TableStream {
   private tellPencil(): void {
     const state = this.streamed?.pencilState();
     if (state) this.tell({ t: 'pencil', ...state });
+  }
+
+  private tellSketch(): void {
+    this.tell({ t: 'sketch', ...this.deps.sketch.state() });
   }
 
   private tell(note: StreamNote): void {

@@ -1,3 +1,5 @@
+import { isSketchKind, isSketchPen, type SketchKind, type SketchPen } from '../battlemapSketch/sketchInks';
+
 /**
  * What the table stream and its page say to each other. The players' picture travels as two
  * halves side by side, each a video stream of its own: some boards' decoders fail on a picture
@@ -46,7 +48,9 @@ export type StreamNote =
   /** A finger tapped a pin players are shown: its name, and where on the picture the finger was (shares of its width and height). Nothing else of the pin or its note is told. */
   | { readonly t: 'pin'; readonly id: string; readonly name: string; readonly x: number; readonly y: number }
   /** The players' pencil: whether the GM offers it, whether it is on, its ink and the inks to choose from. */
-  | ({ readonly t: 'pencil' } & PencilState);
+  | ({ readonly t: 'pencil' } & PencilState)
+  /** The battlemap sketch drawn on the picture, whose buttons the page shows while it is. */
+  | ({ readonly t: 'sketch' } & SketchBoard);
 
 /** The parts of what players see over the map that the page shows, in the order they lie in their layer. */
 export const OVERLAY_PARTS = ['widgets', 'initiative', 'dice'] as const;
@@ -59,6 +63,21 @@ export interface PencilState {
   readonly ink: string;
   readonly inks: readonly string[];
 }
+
+/** A battlemap sketch as the board's page shows it: whether one is drawn on the picture, what it becomes, the pen in hand, whether the map is being made of it, and whether that map is shown to be kept or taken back. */
+export interface SketchBoard {
+  readonly on: boolean;
+  readonly kind: SketchKind;
+  readonly pen: SketchPen;
+  readonly busy: boolean;
+  readonly preview: boolean;
+}
+
+/** What a button of the sketch on the page asks for. */
+export type SketchAct =
+  | { readonly do: 'kind'; readonly value: SketchKind }
+  | { readonly do: 'pen'; readonly value: SketchPen }
+  | { readonly do: 'undo' | 'done' | 'cancel' | 'back' | 'keep' };
 
 /** A place on the picture as a share of its width and height: (0, 0) its top left, (1, 1) its bottom right. */
 export interface PicturePoint {
@@ -83,7 +102,9 @@ export type PageNote =
   | { readonly t: 'pointer'; readonly kind: 'down' | 'move' | 'up' | 'cancel'; readonly id: number; readonly places: readonly PicturePoint[] }
   /** The pencil on the page was tapped on or off, or an ink was picked. */
   | { readonly t: 'pencil'; readonly on: boolean }
-  | { readonly t: 'ink'; readonly ink: string };
+  | { readonly t: 'ink'; readonly ink: string }
+  /** A button of the battlemap sketch was tapped. */
+  | ({ readonly t: 'sketch' } & SketchAct);
 
 /**
  * A frame as one binary message: a byte 1, the frame number (4 bytes, big-endian), a byte that is
@@ -138,7 +159,16 @@ export function parsePageNote(text: string): PageNote | null {
   if (value.t === 'pencil' && 'on' in value && typeof value.on === 'boolean') return { t: 'pencil', on: value.on };
   if (value.t === 'ink' && 'ink' in value && typeof value.ink === 'string' && /^#[0-9a-f]{6}$/.test(value.ink)) return { t: 'ink', ink: value.ink };
   if (value.t === 'p') return pointerNote(value);
+  if (value.t === 'sketch') return sketchNote(value);
   return null;
+}
+
+function sketchNote(value: object): PageNote | null {
+  const act: unknown = 'do' in value ? value.do : undefined;
+  const picked: unknown = 'value' in value ? value.value : undefined;
+  if (act === 'kind') return isSketchKind(picked) ? { t: 'sketch', do: act, value: picked } : null;
+  if (act === 'pen') return isSketchPen(picked) ? { t: 'sketch', do: act, value: picked } : null;
+  return act === 'undo' || act === 'done' || act === 'cancel' || act === 'back' || act === 'keep' ? { t: 'sketch', do: act } : null;
 }
 
 const POINTER_KINDS = { d: 'down', m: 'move', u: 'up', c: 'cancel' } as const;

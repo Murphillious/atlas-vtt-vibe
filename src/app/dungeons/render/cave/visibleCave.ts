@@ -28,7 +28,7 @@ function edgeOn(c: CellPoint, side: CellDir): PinnedEdge {
   return { a: { x, y: c.y }, b: { x, y: c.y + 1 } };
 }
 
-/** The edges that stay straight: an entrance's outer mouth, both mouths of a crawl, and the sides of a scree slope, whose treads span its cell. */
+/** The edges that stay straight: an entrance's outer mouth, both mouths of a crawl, and the sides of a scree slope, whose treads span its cell, and of a door. */
 function pinnedEdges(doors: readonly DungeonDoor[]): PinnedEdge[] {
   const back = (d: DungeonDoor): CellDir => ({ x: -d.dir.x as CellDir['x'], y: -d.dir.y as CellDir['y'] });
   const sides = (d: DungeonDoor): CellDir[] => [{ x: d.dir.y, y: d.dir.x }, { x: -d.dir.y as CellDir['x'], y: -d.dir.x as CellDir['y'] }];
@@ -36,7 +36,8 @@ function pinnedEdges(doors: readonly DungeonDoor[]): PinnedEdge[] {
     const cells = doorCells(door);
     if (door.kind === 'secret') return cells.flatMap((c) => [edgeOn(c, back(door)), edgeOn(c, door.dir)]);
     const ends = door.from === null ? cells.map((c) => edgeOn(c, back(door))) : [];
-    return door.kind === 'steps' ? [...ends, ...cells.flatMap((c) => sides(door).map((side) => edgeOn(c, side)))] : ends;
+    // A door (a sketched cave's: the generator gives a cave none) stands between straight jambs, where its wall finds the cave's
+    return door.kind === 'steps' || door.kind === 'door' ? [...ends, ...cells.flatMap((c) => sides(door).map((side) => edgeOn(c, side)))] : ends;
   });
 }
 

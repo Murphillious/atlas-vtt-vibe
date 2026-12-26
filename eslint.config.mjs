@@ -118,7 +118,7 @@ export default defineConfig([
   },
   // The table stream's page runs in the board's own browser: one window, and none of Obsidian's globals.
   {
-    files: ["src/app/tableStream/tablePage.ts"],
+    files: ["src/app/tableStream/tablePage.ts", "src/app/tableStream/tableSketchControls.ts"],
     rules: {
       "obsidianmd/prefer-active-doc": "off",
       "obsidianmd/prefer-instanceof": "off",

@@ -16,6 +16,7 @@ interface Table {
   readonly pointers: TablePointers;
   enabled: boolean;
   drawing: boolean;
+  sketching: boolean;
   source: PlayerFrameSource | null;
   place(id: string): [number, number];
   drawings(): number;
@@ -44,6 +45,7 @@ function table(): Table {
     pointers: null as never,
     enabled: true,
     drawing: false,
+    sketching: false,
     source,
     place: (id) => {
       const at = store.getState().objects.tokens[id];
@@ -55,7 +57,8 @@ function table(): Table {
   const pointers = new TablePointers({
     enabled: () => made.enabled,
     source: () => made.source,
-    drawing: () => made.drawing,
+    drawing: () => made.drawing || made.sketching,
+    drawsOnly: () => made.sketching,
     look: () => ({ colour: '#086ddd', size: 'm' }),
     setTimer: (run, ms) => setTimeout(run, ms) as unknown as number,
     clearTimer: (timer) => clearTimeout(timer),
@@ -85,6 +88,18 @@ describe('pointers on the players\' picture', () => {
     t.pointers.up(2, { x: 1100, y: 1050 });
     expect(t.drawings()).toBe(1);
     expect(t.steps()).toBe(2);
+  });
+
+  it('draw wherever they come down while a battlemap is sketched: a token stays and a pin is not tapped', () => {
+    const t = table();
+    t.sketching = true;
+    expect(t.pointers.down(1, { x: 100, y: 100 }, 1)).toBe(true);
+    t.pointers.move(1, [{ x: 200, y: 150 }, { x: 400, y: 300 }]);
+    expect(t.pointers.up(1, { x: 400, y: 300 })).toBeNull();
+    expect(t.place('ogre')).toEqual([100, 100]);
+    expect(t.drawings()).toBe(1);
+    expect(t.pointers.down(2, { x: 1500, y: 1500 }, 1)).toBe(true);
+    expect(t.pointers.up(2, { x: 1500, y: 1500 })).toBeNull();
   });
 
   it('name the pin a finger tapped, and nothing where it slid away, was lost, or a token stood over the pin', () => {

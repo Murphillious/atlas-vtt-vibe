@@ -1,0 +1,132 @@
+import type { App } from 'obsidian';
+import { View } from 'obsidian';
+import { isAtlasView } from '../atlasViewType';
+import { t } from '../i18n';
+import { IMAGE_PRESETS, optimizeBitmap } from '../imageProcessing/imageProcessing';
+import { openCreatedScene } from '../import/openCreatedScene';
+import { mapSceneFile, writeMapScene } from '../import/writeMapScene';
+import { collectionIdOfPath } from '../services/assetPaths';
+import { REFRESH_ASSETS } from '../services/assetEvents';
+import { AssetService } from '../services/AssetService';
+import { AssetThumbnailService, THUMBNAIL_SPEC } from '../services/AssetThumbnailService';
+import { presentTab } from '../services/PlayerWindowPresenter';
+import { PlayerWindowService } from '../services/PlayerWindowService';
+import { showNotice } from '../ui/notice';
+import { SKETCH_CELL_PX, SKETCH_INKS, type SketchKind, type SketchPen } from './sketchInks';
+import { sketchPaper } from './sketchPaper';
+import { sketchStateOf } from './sketchState';
+import { drawnStrokes, viewOfScene, viewShowing } from './sketchView';
+
+/** The collection a sketch's scenes go to: the one of the scene the GM is on, else the default one. */
+function collectionFor(app: App, assetService: AssetService): string {
+  const active = app.workspace.getActiveViewOfType(View);
+  const mapPath = isAtlasView(active) ? active.getStore().getState().mapPath : null;
+  return collectionIdOfPath(mapPath) ?? assetService.getDefaultCollectionId();
+}
+
+/** The Draw tool as a sketch pen: a plain line in the pen's ink, which players see. */
+export function takePen(app: App, scenePath: string, pen: SketchPen): void {
+  const state = viewOfScene(app, scenePath)?.getStore().getState();
+  if (!state) return;
+  state.setDrawTool({ mode: 'pen', color: SKETCH_INKS[pen], size: 'm', players: true, layer: 'above', seeThrough: false, dash: null, ends: null, fill: null });
+  state.setActiveTool('draw');
+}
+
+/** Shows the players the scene at `scenePath` where a player window is open; opens none. */
+export async function presentWhereShown(app: App, scenePath: string): Promise<void> {
+  if (PlayerWindowService.getInstance()?.isWindowOpen() !== true) return;
+  const view = viewOfScene(app, scenePath);
+  const tab = view?.tabMetaStore.getState().getTabByFilePath(scenePath);
+  if (view && tab) await presentTab(app, view, tab.id);
+}
+
+/**
+ * Starts a battlemap sketch: a scratch scene on a 16:9 sheet is made and opened (and shown to
+ * players where a player window is open), with the Draw tool as the wall pen. One sketch runs at a time.
+ */
+export async function startSketch(app: App): Promise<void> {
+  const sketches = sketchStateOf(app);
+  if (sketches.get()) {
+    showNotice(t('tableStream.sketch.running'));
+    return;
+  }
+  try {
+    const assetService = AssetService.getInstance(app);
+    await assetService.initialize();
+    const collectionId = collectionFor(app, assetService);
+    const collection = await assetService.getCollection(collectionId);
+    if (!collection) throw new Error(`Collection "${collectionId}" is gone`);
+    const settings = assetService.getCollectionSettings(collection.id);
+    const image = await optimizeBitmap(sketchPaper(), IMAGE_PRESETS.map, { thumbnail: THUMBNAIL_SPEC });
+    let sheetPath = '';
+    const written = await writeMapScene({ app, assetService, thumbnails: AssetThumbnailService.getInstance(app, assetService) }, {
+      collection,
+      baseName: t('tableStream.sketch.sheetName'),
+      maps: [{ image, name: (scene) => scene }],
+      // The sheet draws its own squares
+      content: (paths) => mapSceneFile(settings, sheetPath = paths[0]!, { grid: { size: SKETCH_CELL_PX, offsetX: 0, offsetY: 0, visible: false }, walls: {}, lights: {}, lighting: { enabled: false, ambient: 1 } }),
+    });
+    if (!written.ok) throw new Error(written.problem);
+    app.workspace.trigger(REFRESH_ASSETS);
+    if (!(await openCreatedScene(app, written.scenePath, written.name))) return;
+    const before = viewOfScene(app, written.scenePath)?.getStore().getState();
+    sketches.set({ scenePath: written.scenePath, sheetPath, kind: 'cave', pen: 'wall', busy: false, preview: null, before: before ? { drawTool: before.drawTool, tool: before.activeTool } : null });
+    takePen(app, written.scenePath, 'wall');
+    await presentWhereShown(app, written.scenePath);
+  } catch (error) {
+    console.error('[Atlas] A battlemap sketch could not be started', error);
+    showNotice(t('tableStream.sketch.startFailed'));
+  }
+}
+
+export function setSketchKind(app: App, kind: SketchKind): void {
+  if (!sketchStateOf(app).get()?.preview) sketchStateOf(app).change({ kind });
+}
+
+/** Takes another pen, in the GM's Draw tool and for the table alike. */
+export function setSketchPen(app: App, pen: SketchPen): void {
+  const sketches = sketchStateOf(app);
+  const sketch = sketches.get();
+  if (!sketch || sketch.busy || sketch.preview) return;
+  sketches.change({ pen });
+  takePen(app, sketch.scenePath, pen);
+}
+
+/** Takes the sketch's last line back, whoever drew it. */
+export function undoSketchStroke(app: App): void {
+  const sketch = sketchStateOf(app).get();
+  const view = sketch && !sketch.busy && !sketch.preview ? viewShowing(app, sketch.scenePath) : null;
+  const last = view ? drawnStrokes(view).pop() : undefined;
+  if (view && last) view.getStore().getState().removeObjects([last.id]);
+}
+
+/**
+ * Ends the sketch: the Draw tool is the GM's again and the scratch scene goes to the trash with
+ * its sheet (Atlas closes a deleted scene's tab itself). A map that was made of it stays.
+ */
+export async function discardSketch(app: App): Promise<void> {
+  const sketches = sketchStateOf(app);
+  const sketch = sketches.get();
+  if (!sketch) return;
+  sketches.set(null);
+  const state = viewOfScene(app, sketch.scenePath)?.getStore().getState();
+  if (state && sketch.before) {
+    state.setDrawTool(sketch.before.drawTool);
+    state.setActiveTool(sketch.before.tool === 'draw' ? 'move' : sketch.before.tool);
+  }
+  try {
+    const assetService = AssetService.getInstance(app);
+    const assets = await assetService.getAssets(collectionIdOfPath(sketch.scenePath) ?? undefined);
+    const ids = assets.filter((asset) => (asset.type === 'scene' && asset.data?.mapPath === sketch.scenePath) || (asset.type === 'map' && asset.mapFilePath === sketch.sheetPath)).map((asset) => asset.id);
+    if (ids.length > 0) await assetService.deleteAssets(ids);
+    app.workspace.trigger(REFRESH_ASSETS);
+  } catch (error) {
+    console.error('[Atlas] A battlemap sketch\'s scratch scene could not be removed', error);
+  }
+}
+
+/** Cancels the sketch; nothing of it stays. */
+export async function cancelSketch(app: App): Promise<void> {
+  if (sketchStateOf(app).get()?.busy) return;
+  await discardSketch(app);
+}

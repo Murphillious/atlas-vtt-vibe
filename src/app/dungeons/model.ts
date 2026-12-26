@@ -271,6 +271,11 @@ export interface DungeonModel {
   cave?: CaveModel;
   /** How many floors lie under the entrance floor: the last indices, going down (a house's cellar). Unset is none. */
   below?: number;
+  /**
+   * The cells the map's image covers, where the dungeon was drawn on a sheet of a fixed size (a
+   * battlemap sketch); unset, the image is the floors and a margin round them (`mapLayout`).
+   */
+  frame?: { x: number; y: number; w: number; h: number };
 }
 
 /** What a GM asks for: everything else follows from it. */

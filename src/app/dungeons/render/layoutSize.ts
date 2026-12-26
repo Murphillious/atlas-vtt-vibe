@@ -42,6 +42,10 @@ export interface MapLayout {
 }
 
 export function mapLayout(model: DungeonModel, pxPerCell: number, view: Pick<DungeonView, 'secrets'> = DEFAULT_VIEW): MapLayout {
+  const { frame } = model;
+  if (frame) {
+    return { originCell: { x: frame.x, y: frame.y }, cellsWide: frame.w, cellsHigh: frame.h, widthPx: Math.round(frame.w * pxPerCell), heightPx: Math.round(frame.h * pxPerCell), pxPerCell };
+  }
   const bounds = dungeonBounds(model, view);
   const minX = Math.floor(bounds.minX) - MAP_MARGIN_CELLS;
   const minY = Math.floor(bounds.minY) - MAP_MARGIN_CELLS;

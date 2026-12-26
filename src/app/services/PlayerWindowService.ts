@@ -41,6 +41,7 @@ import { isDesktopApp } from '../platform/desktopOnly';
 import { PlayerWindowPencil } from './PlayerWindowPencil';
 import type { PencilState, PicturePoint } from '../tableStream/streamProtocol';
 import { PlayerWindowTouch } from './PlayerWindowTouch';
+import { tableSketchLook } from '../battlemapSketch/sketchOnTable';
 import type { TappedPin } from './TablePointers';
 import { PLAYER_WINDOW_CLASS } from '../ui/playerWindowMark';
 
@@ -650,9 +651,11 @@ export class PlayerWindowService {
       });
       this.pencil = pencil;
       this.touch = new PlayerWindowTouch(canvas, overlayLayer, {
-        drawing: () => pencil.drawing(),
-        look: () => ({ colour: pencil.colour(), size: 'm' }),
-        enabled: () => this.settingsService.get('localPlayerView').touchMovesTokens,
+        // A battlemap sketch on the picture takes every press as a line in its pen's ink, whatever the pencil and the setting say
+        drawing: () => tableSketchLook(this.app) !== null || pencil.drawing(),
+        look: () => tableSketchLook(this.app) ?? { colour: pencil.colour(), size: 'm' },
+        enabled: () => tableSketchLook(this.app) !== null || this.settingsService.get('localPlayerView').touchMovesTokens,
+        drawsOnly: () => tableSketchLook(this.app) !== null,
         source: () => this.streamSource,
         frame: (source) => (source.store ? this.liveFrameOf(source.store) : null),
         turnDegrees: () => this.tableTv()?.rotation ?? 0,

@@ -1,0 +1,42 @@
+import type { App } from 'obsidian';
+import { annotationList } from '../annotations/annotationList';
+import type { AtlasView } from '../atlas-view';
+import { ATLAS_VIEW_TYPE, isAtlasView } from '../atlasViewType';
+import { levelObjects } from '../levels/levelObjects';
+import { penOfInk, type SketchStroke } from './sketchInks';
+
+/** The Atlas view that has the scene at `scenePath` among its tabs, or null. */
+export function viewOfScene(app: App, scenePath: string): AtlasView | null {
+  for (const leaf of app.workspace.getLeavesOfType(ATLAS_VIEW_TYPE)) {
+    const { view } = leaf;
+    if (isAtlasView(view) && view.tabMetaStore.getState().getTabByFilePath(scenePath)) return view;
+  }
+  return null;
+}
+
+/** The view whose store holds the scene at `scenePath` loaded, or null where another scene (or none) is shown. */
+export function viewShowing(app: App, scenePath: string): AtlasView | null {
+  const view = viewOfScene(app, scenePath);
+  const state = view?.getStore().getState();
+  return view && state?.mapLoaded && state.mapPath === scenePath ? view : null;
+}
+
+/** A sketch line as its scene holds it: the drawing's id, and the line in squares of the sheet. */
+export interface DrawnStroke extends SketchStroke {
+  id: string;
+}
+
+/** The sketch a view's scene holds: every pen line in a sketch ink, in the order they were drawn, in squares. */
+export function drawnStrokes(view: AtlasView): DrawnStroke[] {
+  const state = view.getStore().getState();
+  const size = state.grid?.size ?? 0;
+  const cell = size > 0 ? size : 1;
+  const drawn: (DrawnStroke & { at: number })[] = [];
+  for (const annotation of annotationList(levelObjects(state))) {
+    if (annotation.kind !== 'drawing' || annotation.shape !== 'pen') continue;
+    const pen = penOfInk(annotation.color);
+    if (!pen) continue;
+    drawn.push({ id: annotation.id, pen, points: annotation.points.map((p) => ({ x: p.x / cell, y: p.y / cell })), at: annotation.record.timestamp });
+  }
+  return drawn.sort((a, b) => a.at - b.at).map(({ at: _at, ...stroke }) => stroke);
+}

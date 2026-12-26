@@ -15,6 +15,8 @@ export interface TablePointerInputs {
   drawing(): boolean;
   /** The ink a line is drawn in. */
   look(): DrawLook;
+  /** Whether every press draws, on a token or a pin as on the bare map: a battlemap sketch is drawn on the picture. */
+  drawsOnly?(): boolean;
   setTimer(run: () => void, ms: number): number;
   clearTimer(timer: number): void;
 }
@@ -67,9 +69,10 @@ export class TablePointers {
     const store = source?.tableStore;
     if (!source || !store) return false;
     this.scene(store, source);
-    const tokenId = source.playerTokenAt?.(at.x, at.y) ?? null;
+    const drawsOnly = this.inputs.drawsOnly?.() === true;
+    const tokenId = drawsOnly ? null : source.playerTokenAt?.(at.x, at.y) ?? null;
     let kind: Held['kind'];
-    const pin = tokenId === null ? source.playerPinAt?.(at.x, at.y, PIN_REACH * glass) ?? null : null;
+    const pin = tokenId === null && !drawsOnly ? source.playerPinAt?.(at.x, at.y, PIN_REACH * glass) ?? null : null;
     if (tokenId !== null) {
       if (this.drags?.press(pointer, tokenId, at) !== true) return false;
       kind = 'token';

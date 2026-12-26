@@ -1,0 +1,49 @@
+@use '../../../../../styles/tokens' as *;
+
+// The battlemap sketch's bar below the scene tabs (BattlemapSketchBar.tsx), beside the player
+// window bar and with its look: every bar's padding, gap and corners.
+.atlas-battlemap-sketch {
+  position: relative;
+}
+
+// As tall as the scene tab bar above it, like the player window bar's buttons
+.atlas-vtt-plugin .atlas-battlemap-sketch > .atlas-vtt-toolbar .atlas-tool-button > span > .btn {
+  width: 28px;
+  height: 28px;
+}
+
+// A pen and, under it, the ink it draws in: what tells the lines on the sheet apart
+.atlas-battlemap-sketch__pen {
+  position: relative;
+  display: flex;
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: $spacing-xs;
+    right: $spacing-xs;
+    bottom: 1px;
+    height: 3px;
+    border-radius: $radius-s;
+    background: var(--atlas-battlemap-sketch-ink);
+    pointer-events: none;
+  }
+}
+
+// The map of the sketch is shown: what it is, and the two things to do with it
+.atlas-battlemap-sketch__preview {
+  align-items: center;
+  gap: $spacing-s;
+
+  .btn svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.atlas-battlemap-sketch__hint {
+  padding: 0 $spacing-xs;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  white-space: nowrap;
+}

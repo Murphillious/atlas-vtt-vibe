@@ -1,4 +1,5 @@
 import type { Plugin } from 'obsidian';
+import { sketchBoardLink } from '../battlemapSketch/sketchOnTable';
 import { experimentalFeatureOn } from '../experimental/experimentalFeatures';
 import { t } from '../i18n';
 import { ImageDisplayService } from '../services/ImageDisplayService';
@@ -39,6 +40,7 @@ export function registerTableStream(plugin: Plugin, settings: SettingsService): 
       image: () => ImageDisplayService.getInstance()?.shownImage() ?? null,
       onImageChange: (listener) => ImageDisplayService.onShownImageChange(listener),
       boardImage,
+      sketch: sketchBoardLink(plugin.app),
       layout: () => settings.get('tableStreamLayout'),
       now: () => performance.now(),
       setTimer: (run, ms) => window.setTimeout(run, ms),

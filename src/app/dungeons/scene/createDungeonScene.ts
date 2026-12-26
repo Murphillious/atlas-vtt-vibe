@@ -50,6 +50,8 @@ export interface DungeonSceneOptions {
   collectionId: string;
   /** Pixels per cell of the map image; less where the image would pass a map's limits. */
   pxPerCell?: number;
+  /** The map alone: no note about its rooms and no pins that link it (a battlemap sketch). */
+  plain?: boolean;
 }
 
 export type DungeonSceneResult =
@@ -182,12 +184,12 @@ async function create(deps: DungeonSceneDeps, options: DungeonSceneOptions): Pro
     collection,
     baseName: dungeonSceneName(options.name),
     maps,
-    note: { text: () => dungeonNote(options.name.trim() || dungeonSceneName(options.name), rooms, model) },
+    ...(!options.plain && { note: { text: () => dungeonNote(options.name.trim() || dungeonSceneName(options.name), rooms, model) } }),
     content: (paths, notePath) => {
       const levels = levelIds && floorLevels(levelIds, paths, stackOf(model));
       // The first level's map is the scene's background
       const background = levels?.[0]?.background ?? paths[0]!;
-      return mapSceneFile(settings, background, { ...parts.scene, ...(levels && { levels }), pins: roomPins(rooms, notePath!) });
+      return mapSceneFile(settings, background, { ...parts.scene, ...(levels && { levels }), ...(notePath !== null && { pins: roomPins(rooms, notePath) }) });
     },
   });
   if (!written.ok) {

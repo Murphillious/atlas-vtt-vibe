@@ -24,6 +24,8 @@ export interface PlayerWindowTouchInputs {
   drawing(): boolean;
   /** The ink a line is drawn in. */
   look(): DrawLook;
+  /** Whether every press draws (a battlemap sketch is drawn on the picture). */
+  drawsOnly?(): boolean;
 }
 
 /** A place in the window, as pointer events name it. */
@@ -59,6 +61,7 @@ export class PlayerWindowTouch {
       source: () => inputs.source(),
       drawing: () => inputs.drawing(),
       look: () => inputs.look(),
+      drawsOnly: () => inputs.drawsOnly?.() === true,
       setTimer: (run, ms) => win.setTimeout(run, ms),
       clearTimer: (timer) => win.clearTimeout(timer),
     });

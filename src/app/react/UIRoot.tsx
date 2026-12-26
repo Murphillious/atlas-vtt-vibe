@@ -28,6 +28,7 @@ import { FloorPositionBar } from './components/levels/FloorPositionBar';
 import { DMScreenFromStore } from './components/DMScreen';
 import { useViewCover } from './viewCover';
 import { DungeonGeneratorOverlay } from '../packages/components/dungeon-generator/DungeonGeneratorOverlay';
+import { BattlemapSketchBar } from '../packages/components/battlemap-sketch/BattlemapSketchBar';
 import { InitiativeTracker } from './components/InitiativeTracker';
 import { DiceRollLog } from './components/dice-log/DiceRollLog';
 import { DiceRollDisplay } from './components/dice/DiceRollDisplay';
@@ -228,6 +229,7 @@ export const UIRoot: React.FC<UIRootProps> = ({ app, view, pixiApp }) => {
               )}
               <div className="atlas-top-bar-start__below">
                 {!isPlayerView && <PanelBoundary name="the player window bar"><PlayerWindowBar view={view} /></PanelBoundary>}
+                {!isPlayerView && <PanelBoundary name="the battlemap sketch bar"><BattlemapSketchBar /></PanelBoundary>}
               </div>
             </div>
             {/* Widgets and the DM's dice rolls share the right end: the rolls stand over the widgets, in front of everything */}

@@ -2,6 +2,7 @@ import { TokenCreatorModal } from '../packages/components/asset-manager/token-cr
 import { Plugin, TFile, type WorkspaceLeaf } from 'obsidian';
 import { AtlasView } from '../atlas-view';
 import { DASHBOARD_VIEW_TYPE } from '../dashboard-view';
+import { startSketch } from '../battlemapSketch/sketchSession';
 import { showDungeonGenerator } from '../packages/components/dungeon-generator/openDungeonGenerator';
 import { t } from '../i18n';
 import type { GlobalAssetManagerService } from '../services/GlobalAssetManagerService';
@@ -157,6 +158,12 @@ function registerMapCommands(plugin: Plugin, deps: CommandDependencies): void {
     id: 'generate-dungeon',
     name: t('command.generateDungeon'),
     callback: () => runInBackground(showDungeonGenerator(plugin.app), 'Opening the dungeon generator'),
+  });
+
+  plugin.addCommand({
+    id: 'sketch-battlemap',
+    name: t('tableStream.sketch.command'),
+    callback: () => runInBackground(startSketch(plugin.app), 'Starting a battlemap sketch'),
   });
 
   plugin.addCommand({

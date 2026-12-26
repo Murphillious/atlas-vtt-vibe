@@ -3,6 +3,7 @@ import { framePairs } from './framePairs';
 import { decodeStreamFrame, type StreamFrame } from './streamProtocol';
 import { showInPlace } from './keyedChildren';
 import { decodeShownImage } from './shownImage';
+import { SKETCH_CONTROLS_CSS, sketchControlsHtml, tableSketchControls } from './tableSketchControls';
 
 /** What the page is given of this module's own code: it runs in a browser that has none of Atlas. */
 interface PageParts {
@@ -10,6 +11,8 @@ interface PageParts {
   decodeStreamFrame(message: ArrayBuffer): StreamFrame | null;
   showInPlace(target: Element, fresh: readonly Node[]): void;
   decodeShownImage(message: ArrayBuffer): { mime: string; bytes: Uint8Array } | null;
+  /** The battlemap sketch's buttons: given what tells Atlas of a tap, returns what draws them. */
+  tableSketchControls(tell: (note: object) => void): (note: { on?: boolean; kind?: string; pen?: string; busy?: boolean; preview?: boolean }) => void;
 }
 
 /**
@@ -77,6 +80,8 @@ export function tablePage(parts: PageParts): void {
     if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(note));
   };
 
+  const drawSketch = parts.tableSketchControls(tell);
+
   const pairs = parts.framePairs<VideoFrame>((n, left, right) => {
     const started = performance.now();
     decodeTime += started - (sentToDecode.get(n) ?? started);
@@ -125,7 +130,7 @@ export function tablePage(parts: PageParts): void {
 
   socket.addEventListener('message', (event: MessageEvent<unknown>) => {
     if (typeof event.data === 'string') {
-      const note = JSON.parse(event.data) as { t?: string; codec?: string; width?: number; height?: number; ms?: number; text?: string; allowed?: boolean; on?: boolean; ink?: string; inks?: string[]; css?: string; variables?: string; bodyClass?: string; html?: string; part?: string; facing?: number; scale?: number; turn?: number; id?: string; name?: string; x?: number; y?: number };
+      const note = JSON.parse(event.data) as { t?: string; codec?: string; width?: number; height?: number; ms?: number; text?: string; allowed?: boolean; on?: boolean; kind?: string; pen?: string; busy?: boolean; preview?: boolean; ink?: string; inks?: string[]; css?: string; variables?: string; bodyClass?: string; html?: string; part?: string; facing?: number; scale?: number; turn?: number; id?: string; name?: string; x?: number; y?: number };
       if (note.t === 'config' && note.codec !== undefined && note.width !== undefined && note.height !== undefined) {
         config = { codec: note.codec, codedWidth: note.width, codedHeight: note.height, hardwareAcceleration: 'prefer-hardware', optimizeForLatency: true };
         needsKey = true;
@@ -138,6 +143,7 @@ export function tablePage(parts: PageParts): void {
       else if (note.t === 'layer') turnLayer(note.facing ?? 0, note.scale ?? 1, note.turn ?? 0);
       else if (note.t === 'image') showImage(null);
       else if (note.t === 'pin' && typeof note.id === 'string' && typeof note.name === 'string') namePin(note.id, note.name, note.x ?? 0.5, note.y ?? 0.5);
+      else if (note.t === 'sketch') drawSketch(note);
       else if (note.t === 'pencil') drawPencil(note.allowed === true, note.on === true, note.ink ?? '', note.inks ?? []);
       return;
     }
@@ -449,8 +455,7 @@ export function tablePageHtml(): string {
   #pen { display: flex; align-items: center; justify-content: center; background: transparent; color: #bbb; border-color: transparent; }
   #pen svg { width: 22px; height: 22px; }
   #pen[aria-pressed="true"] { background: #6c4fd3; color: #fff; }
-  .ink[aria-pressed="true"] { outline: 2px solid #8f73f0; outline-offset: 1px; }
-</style>
+  .ink[aria-pressed="true"] { outline: 2px solid #8f73f0; outline-offset: 1px; }${SKETCH_CONTROLS_CSS}</style>
 <style id="atlas-style"></style>
 </head>
 <body>
@@ -462,6 +467,7 @@ export function tablePageHtml(): string {
 <div id="pin-names"></div>
 <template id="pin-name"><div class="pin-name"><span></span></div></template>
 <div id="shown"><img alt=""></div>
+${sketchControlsHtml()}
 <div id="pencil" hidden>
   <button id="pen" type="button" aria-label="Draw on the map" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button>
   <button class="ink" type="button" aria-label="Ink" hidden></button>
@@ -472,7 +478,7 @@ export function tablePageHtml(): string {
 </div>
 <div id="status">Connecting</div>
 <script>
-(${tablePage.toString()})({ framePairs: ${framePairs.toString()}, decodeStreamFrame: ${decodeStreamFrame.toString()}, showInPlace: ${showInPlace.toString()}, decodeShownImage: ${decodeShownImage.toString()} });
+(${tablePage.toString()})({ framePairs: ${framePairs.toString()}, decodeStreamFrame: ${decodeStreamFrame.toString()}, showInPlace: ${showInPlace.toString()}, decodeShownImage: ${decodeShownImage.toString()}, tableSketchControls: ${tableSketchControls.toString()} });
 </script>
 </body>
 </html>`;

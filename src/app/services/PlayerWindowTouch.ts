@@ -1,4 +1,4 @@
-import type { DrawLook } from '../online/protocol/draw';
+import type { DrawLook, DrawShapeMode } from '../online/protocol/draw';
 import type { PlayerFrame } from '../types/playerFrame';
 import { followPointer, type PointerFollow } from '../utils/pointerDrag';
 import type { PlayerFrameSource } from './PlayerFrameMirror';
@@ -26,6 +26,10 @@ export interface PlayerWindowTouchInputs {
   look(): DrawLook;
   /** Whether every press draws (a battlemap sketch is drawn on the picture). */
   drawsOnly?(): boolean;
+  /** What a press draws; a pen's line without it. */
+  shape?(): DrawShapeMode;
+  /** What a press takes away in place of drawing; null or absent while presses draw. */
+  eraser?(): ((at: { x: number; y: number }, reach: number) => void) | null;
 }
 
 /** A place in the window, as pointer events name it. */
@@ -62,6 +66,8 @@ export class PlayerWindowTouch {
       drawing: () => inputs.drawing(),
       look: () => inputs.look(),
       drawsOnly: () => inputs.drawsOnly?.() === true,
+      shape: () => inputs.shape?.() ?? 'pen',
+      eraser: () => inputs.eraser?.() ?? null,
       setTimer: (run, ms) => win.setTimeout(run, ms),
       clearTimer: (timer) => win.clearTimeout(timer),
     });

@@ -12,7 +12,7 @@ interface PageParts {
   showInPlace(target: Element, fresh: readonly Node[]): void;
   decodeShownImage(message: ArrayBuffer): { mime: string; bytes: Uint8Array } | null;
   /** The battlemap sketch's buttons: given what tells Atlas of a tap, returns what draws them. */
-  tableSketchControls(tell: (note: object) => void): (note: { on?: boolean; kind?: string; pen?: string; busy?: boolean; preview?: boolean }) => void;
+  tableSketchControls(tell: (note: object) => void): (note: { on?: boolean; kind?: string; size?: string; pen?: string; tool?: string; busy?: boolean; preview?: boolean }) => void;
 }
 
 /**
@@ -130,7 +130,7 @@ export function tablePage(parts: PageParts): void {
 
   socket.addEventListener('message', (event: MessageEvent<unknown>) => {
     if (typeof event.data === 'string') {
-      const note = JSON.parse(event.data) as { t?: string; codec?: string; width?: number; height?: number; ms?: number; text?: string; allowed?: boolean; on?: boolean; kind?: string; pen?: string; busy?: boolean; preview?: boolean; ink?: string; inks?: string[]; css?: string; variables?: string; bodyClass?: string; html?: string; part?: string; facing?: number; scale?: number; turn?: number; id?: string; name?: string; x?: number; y?: number };
+      const note = JSON.parse(event.data) as { t?: string; codec?: string; width?: number; height?: number; ms?: number; text?: string; allowed?: boolean; on?: boolean; kind?: string; size?: string; pen?: string; tool?: string; busy?: boolean; preview?: boolean; ink?: string; inks?: string[]; css?: string; variables?: string; bodyClass?: string; html?: string; part?: string; facing?: number; scale?: number; turn?: number; id?: string; name?: string; x?: number; y?: number };
       if (note.t === 'config' && note.codec !== undefined && note.width !== undefined && note.height !== undefined) {
         config = { codec: note.codec, codedWidth: note.width, codedHeight: note.height, hardwareAcceleration: 'prefer-hardware', optimizeForLatency: true };
         needsKey = true;

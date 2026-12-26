@@ -10,6 +10,11 @@ export type SketchKind = 'cave' | 'building';
 /** What a line means: a wall, a rock, an open passage or a door. */
 export type SketchPen = 'wall' | 'rock' | 'opening' | 'door';
 
+/** How a press draws: a line that follows the hand, a straight one, a square from corner to corner, or none (it takes the line under it away). */
+export type SketchTool = 'free' | 'line' | 'square' | 'eraser';
+
+export const SKETCH_TOOLS: readonly SketchTool[] = ['free', 'line', 'square', 'eraser'];
+
 export const SKETCH_KINDS: readonly SketchKind[] = ['cave', 'building'];
 export const SKETCH_PENS: readonly SketchPen[] = ['wall', 'rock', 'opening', 'door'];
 
@@ -58,5 +63,6 @@ export interface SketchStroke {
 }
 
 export const isSketchSize = (value: unknown): value is SketchSize => value === 'small' || value === 'medium' || value === 'large';
+export const isSketchTool = (value: unknown): value is SketchTool => value === 'free' || value === 'line' || value === 'square' || value === 'eraser';
 export const isSketchKind = (value: unknown): value is SketchKind => value === 'cave' || value === 'building';
 export const isSketchPen = (value: unknown): value is SketchPen => value === 'wall' || value === 'rock' || value === 'opening' || value === 'door';

@@ -1,6 +1,6 @@
 import { STEADY_SLACK } from '../annotations/penStroke';
 import { movedPast } from '../input/longPress';
-import type { DrawLook } from '../online/protocol/draw';
+import type { DrawLook, DrawShapeMode } from '../online/protocol/draw';
 import type { PlayerFrameSource } from './PlayerFrameMirror';
 import { PlayerWindowDrags, type TableStore } from './PlayerWindowDrags';
 import { PlayerWindowStrokes } from './PlayerWindowStrokes';
@@ -17,6 +17,10 @@ export interface TablePointerInputs {
   look(): DrawLook;
   /** Whether every press draws, on a token or a pin as on the bare map: a battlemap sketch is drawn on the picture. */
   drawsOnly?(): boolean;
+  /** What a press draws; a pen's line without it. */
+  shape?(): DrawShapeMode;
+  /** What a press takes away at a world point, within `reach` world pixels, in place of drawing; null or absent while presses draw. */
+  eraser?(): ((at: Point, reach: number) => void) | null;
   setTimer(run: () => void, ms: number): number;
   clearTimer(timer: number): void;
 }
@@ -27,12 +31,17 @@ export interface TappedPin {
   readonly name: string;
 }
 
+/** How far from a line an erasing fingertip may pass and still take it, in pixels of the glass. */
+const ERASE_REACH = 14;
+
 /** How far from a pin a fingertip may come down and still mean it, in pixels of the glass. */
 const PIN_REACH = 24;
 
 /** What a pointer holds: a token, a line or a pin it came down on, from where, and whether it has left that place yet. */
 interface Held {
-  readonly kind: 'token' | 'line' | 'pin';
+  readonly kind: 'token' | 'line' | 'pin' | 'erase';
+  /** What the pointer takes away where it goes (`kind` erase). */
+  readonly erase?: (at: Point, reach: number) => void;
   /** The pin it came down on (`kind` pin). */
   readonly pin?: TappedPin;
   readonly source: PlayerFrameSource;
@@ -72,18 +81,22 @@ export class TablePointers {
     const drawsOnly = this.inputs.drawsOnly?.() === true;
     const tokenId = drawsOnly ? null : source.playerTokenAt?.(at.x, at.y) ?? null;
     let kind: Held['kind'];
+    const erase = this.inputs.eraser?.() ?? null;
     const pin = tokenId === null && !drawsOnly ? source.playerPinAt?.(at.x, at.y, PIN_REACH * glass) ?? null : null;
     if (tokenId !== null) {
       if (this.drags?.press(pointer, tokenId, at) !== true) return false;
       kind = 'token';
     } else if (pin !== null) {
       kind = 'pin';
+    } else if (erase !== null) {
+      erase(at, ERASE_REACH * glass);
+      kind = 'erase';
     } else {
       // The line trails the finger by the same few pixels of glass at any zoom
-      if (!this.inputs.drawing() || this.strokes?.press(pointer, at, this.inputs.look(), STEADY_SLACK * glass) !== true) return false;
+      if (!this.inputs.drawing() || this.strokes?.press(pointer, at, this.inputs.look(), STEADY_SLACK * glass, this.inputs.shape?.()) !== true) return false;
       kind = 'line';
     }
-    this.held.set(pointer, { kind, source, pressed: at, glass, dragging: false, ...(pin !== null && { pin }) });
+    this.held.set(pointer, { kind, source, pressed: at, glass, dragging: false, ...(pin !== null && { pin }), ...(kind === 'erase' && erase !== null && { erase }) });
     return true;
   }
 
@@ -92,6 +105,10 @@ export class TablePointers {
     const held = this.held.get(pointer);
     const last = places[places.length - 1];
     if (held === undefined || last === undefined || this.inputs.source() !== held.source) return;
+    if (held.kind === 'erase') {
+      for (const place of places) held.erase?.(place, ERASE_REACH * held.glass);
+      return;
+    }
     const onGlass = (point: Point): Point => ({ x: point.x / held.glass, y: point.y / held.glass });
     // A fingertip on a board rolls as it lifts: on a pin, which nothing drags, it has left only once it is off the pin
     const slop = held.kind === 'pin' ? PIN_REACH : undefined;
@@ -110,6 +127,7 @@ export class TablePointers {
     if (held === undefined) return null;
     this.held.delete(pointer);
     const kept = at !== null && held.dragging && this.inputs.source() === held.source;
+    if (held.kind === 'erase') return null;
     if (held.kind === 'pin') return at !== null && !held.dragging && this.inputs.source() === held.source ? held.pin ?? null : null;
     if (held.kind === 'token') {
       if (kept) this.drags?.release(pointer, at);

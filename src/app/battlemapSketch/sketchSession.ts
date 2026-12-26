@@ -12,7 +12,7 @@ import { AssetThumbnailService, THUMBNAIL_SPEC } from '../services/AssetThumbnai
 import { presentTab } from '../services/PlayerWindowPresenter';
 import { PlayerWindowService } from '../services/PlayerWindowService';
 import { showNotice } from '../ui/notice';
-import { SKETCH_INKS, sketchCellPx, type SketchKind, type SketchPen, type SketchSize } from './sketchInks';
+import { SKETCH_INKS, sketchCellPx, type SketchKind, type SketchPen, type SketchSize, type SketchTool } from './sketchInks';
 import { sketchPaper } from './sketchPaper';
 import { sketchStateOf } from './sketchState';
 import { drawnStrokes, viewOfScene, viewShowing } from './sketchView';
@@ -27,11 +27,14 @@ function collectionFor(app: App, assetService: AssetService): string {
   return collectionIdOfPath(mapPath) ?? assetService.getDefaultCollectionId();
 }
 
-/** The Draw tool as a sketch pen: a plain line in the pen's ink, which players see. */
-export function takePen(app: App, scenePath: string, pen: SketchPen): void {
+/** The Draw tool's mode each sketch tool is. */
+const DRAW_MODE = { free: 'pen', line: 'line', square: 'rectangle', eraser: 'eraser' } as const;
+
+/** The Draw tool as the sketch's: a plain line, straight line or square in the pen's ink, which players see, or its eraser taking whole lines. */
+export function takePen(app: App, scenePath: string, pen: SketchPen, tool: SketchTool = 'free'): void {
   const state = viewOfScene(app, scenePath)?.getStore().getState();
   if (!state) return;
-  state.setDrawTool({ mode: 'pen', color: SKETCH_INKS[pen], size: 'm', players: true, layer: 'above', seeThrough: false, dash: null, ends: null, fill: null });
+  state.setDrawTool({ mode: DRAW_MODE[tool], color: SKETCH_INKS[pen], size: 'm', players: true, layer: 'above', seeThrough: false, dash: null, ends: null, curved: false, fill: null, eraseWhole: true });
   state.setActiveTool('draw');
 }
 
@@ -72,7 +75,7 @@ export async function startSketch(app: App): Promise<void> {
     app.workspace.trigger(REFRESH_ASSETS);
     if (!(await openCreatedScene(app, written.scenePath, written.name))) return;
     const before = viewOfScene(app, written.scenePath)?.getStore().getState();
-    sketches.set({ scenePath: written.scenePath, sheetPath, kind: 'cave', size: START_SIZE, pen: 'wall', busy: false, preview: null, before: before ? { drawTool: before.drawTool, tool: before.activeTool } : null });
+    sketches.set({ scenePath: written.scenePath, sheetPath, kind: 'cave', size: START_SIZE, pen: 'wall', tool: 'free', busy: false, preview: null, before: before ? { drawTool: before.drawTool, tool: before.activeTool } : null });
     takePen(app, written.scenePath, 'wall');
     await presentWhereShown(app, written.scenePath);
   } catch (error) {
@@ -104,8 +107,19 @@ export function setSketchPen(app: App, pen: SketchPen): void {
   const sketches = sketchStateOf(app);
   const sketch = sketches.get();
   if (!sketch || sketch.busy || sketch.preview) return;
-  sketches.change({ pen });
-  takePen(app, sketch.scenePath, pen);
+  // An ink is picked to draw with: the eraser is put down
+  const tool = sketch.tool === 'eraser' ? 'free' : sketch.tool;
+  sketches.change({ pen, tool });
+  takePen(app, sketch.scenePath, pen, tool);
+}
+
+/** Takes another way to draw, or the eraser, in the GM's Draw tool and for the table alike. */
+export function setSketchTool(app: App, tool: SketchTool): void {
+  const sketches = sketchStateOf(app);
+  const sketch = sketches.get();
+  if (!sketch || sketch.busy || sketch.preview) return;
+  sketches.change({ tool });
+  takePen(app, sketch.scenePath, sketch.pen, tool);
 }
 
 /** Takes the sketch's last line back, whoever drew it. */

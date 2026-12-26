@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SKETCH_SHEETS, SKETCH_SHEET_PX, SKETCH_SIZES, sketchCellPx, penOfInk, SKETCH_INKS, type SheetPoint, type SketchStroke } from '../../../src/app/battlemapSketch/sketchInks';
+import { lineNear } from '../../../src/app/battlemapSketch/sketchErase';
 import { sketchModel } from '../../../src/app/battlemapSketch/sketchModel';
 import { sketchFloor } from '../../../src/app/battlemapSketch/sketchRaster';
 import { mapLayout } from '../../../src/app/dungeons/render/layoutSize';
@@ -216,5 +217,17 @@ describe('the sheet\'s sizes', () => {
     expect(floors[0]).toBeGreaterThan(0);
     expect(floors[1]).toBeGreaterThan(floors[0]! * 3);
     expect(floors[2]).toBeGreaterThan(floors[1]! * 2);
+  });
+});
+
+describe('the eraser', () => {
+  it('takes a line it passes within reach of, anywhere along it, and no line beyond', () => {
+    const line = [{ x: 2, y: 2 }, { x: 10, y: 2 }, { x: 10, y: 8 }];
+    expect(lineNear(line, { x: 6, y: 2.3 }, 0.5)).toBe(true);
+    expect(lineNear(line, { x: 10.4, y: 5 }, 0.5)).toBe(true);
+    expect(lineNear(line, { x: 6, y: 3 }, 0.5)).toBe(false);
+    expect(lineNear(line, { x: 1, y: 2 }, 0.5)).toBe(false);
+    expect(lineNear([{ x: 4, y: 4 }], { x: 4.2, y: 4 }, 0.5)).toBe(true);
+    expect(lineNear([], { x: 0, y: 0 }, 5)).toBe(false);
   });
 });

@@ -34,7 +34,7 @@ export async function backToSketch(app: App): Promise<void> {
     if (preview.assetIds.length > 0) await AssetService.getInstance(app).deleteAssets(preview.assetIds);
     app.workspace.trigger(REFRESH_ASSETS);
     sketches.change({ preview: null });
-    takePen(app, sketch.scenePath, sketch.pen);
+    takePen(app, sketch.scenePath, sketch.pen, sketch.tool);
   } catch (error) {
     console.error('[Atlas] The map of a battlemap sketch could not be taken back', error);
     showNotice(t('tableStream.sketch.backFailed'));

@@ -1,4 +1,4 @@
-import { isSketchKind, isSketchPen, type SketchKind, type SketchPen } from '../battlemapSketch/sketchInks';
+import { isSketchKind, isSketchPen, isSketchSize, isSketchTool, type SketchKind, type SketchPen, type SketchSize, type SketchTool } from '../battlemapSketch/sketchInks';
 
 /**
  * What the table stream and its page say to each other. The players' picture travels as two
@@ -64,11 +64,14 @@ export interface PencilState {
   readonly inks: readonly string[];
 }
 
-/** A battlemap sketch as the board's page shows it: whether one is drawn on the picture, what it becomes, the pen in hand, whether the map is being made of it, and whether that map is shown to be kept or taken back. */
+/** A battlemap sketch as the board's page shows it: whether one is drawn on the picture, what it becomes, how many squares its sheet has, the pen in hand, whether the map is being made of it, and whether that map is shown to be kept or taken back. */
 export interface SketchBoard {
   readonly on: boolean;
   readonly kind: SketchKind;
+  readonly size: SketchSize;
   readonly pen: SketchPen;
+  /** How a press draws, or that it erases. */
+  readonly tool: SketchTool;
   readonly busy: boolean;
   readonly preview: boolean;
 }
@@ -76,7 +79,9 @@ export interface SketchBoard {
 /** What a button of the sketch on the page asks for. */
 export type SketchAct =
   | { readonly do: 'kind'; readonly value: SketchKind }
+  | { readonly do: 'size'; readonly value: SketchSize }
   | { readonly do: 'pen'; readonly value: SketchPen }
+  | { readonly do: 'tool'; readonly value: SketchTool }
   | { readonly do: 'undo' | 'done' | 'cancel' | 'back' | 'keep' };
 
 /** A place on the picture as a share of its width and height: (0, 0) its top left, (1, 1) its bottom right. */
@@ -167,6 +172,8 @@ function sketchNote(value: object): PageNote | null {
   const act: unknown = 'do' in value ? value.do : undefined;
   const picked: unknown = 'value' in value ? value.value : undefined;
   if (act === 'kind') return isSketchKind(picked) ? { t: 'sketch', do: act, value: picked } : null;
+  if (act === 'size') return isSketchSize(picked) ? { t: 'sketch', do: act, value: picked } : null;
+  if (act === 'tool') return isSketchTool(picked) ? { t: 'sketch', do: act, value: picked } : null;
   if (act === 'pen') return isSketchPen(picked) ? { t: 'sketch', do: act, value: picked } : null;
   return act === 'undo' || act === 'done' || act === 'cancel' || act === 'back' || act === 'keep' ? { t: 'sketch', do: act } : null;
 }

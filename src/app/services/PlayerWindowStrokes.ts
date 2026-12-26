@@ -4,7 +4,7 @@ import type { LiveDrawing } from '../annotations/madeDrawing';
 import { steadied } from '../annotations/penStroke';
 import { nearEdge, playerDrawing, strokeUnderWay } from '../online/gm/drawCheck';
 import type { MapSize } from '../online/gm/moveCheck';
-import { MAX_PLAYER_STROKE_POINTS, type DrawLook } from '../online/protocol/draw';
+import { MAX_PLAYER_STROKE_POINTS, type DrawLook, type DrawShapeMode } from '../online/protocol/draw';
 import { levelObjects } from '../levels/levelObjects';
 import type { TableStore } from './PlayerWindowDrags';
 import type { Point } from './playerWindowPoint';
@@ -21,11 +21,19 @@ export interface TableStrokePorts {
 
 /** A pointer's stroke: its ink, the steadied points so far, and where the pointer itself was last. */
 interface Stroke {
+  /** What the gesture makes: a pen's line follows the pointer, any other shape spans from where it came down to where it is. */
+  readonly shape: DrawShapeMode;
   readonly look: DrawLook;
   /** How far the steadied line may trail the pointer, world pixels. */
   readonly slack: number;
   readonly points: Point[];
   raw: Point;
+}
+
+/** The points a stroke's drawing is made of: a pen's line to where the pointer was, any other shape's two ends. */
+function spanOf(stroke: Stroke): Point[] {
+  const first = stroke.points[0];
+  return stroke.shape === 'pen' || !first ? [...stroke.points, stroke.raw] : [first, stroke.raw];
 }
 
 /**
@@ -46,9 +54,9 @@ export class PlayerWindowStrokes {
   }
 
   /** A pointer starts a line at `at` in `look`; false where one of it is under way or `at` lies off the map. */
-  press(pointer: number, at: Point, look: DrawLook, slack: number): boolean {
+  press(pointer: number, at: Point, look: DrawLook, slack: number, shape: DrawShapeMode = 'pen'): boolean {
     if (this.strokes.has(pointer) || !this.onMap(at)) return false;
-    this.strokes.set(pointer, { look, slack, points: [{ x: at.x, y: at.y }], raw: at });
+    this.strokes.set(pointer, { shape, look, slack, points: [{ x: at.x, y: at.y }], raw: at });
     return true;
   }
 
@@ -59,6 +67,7 @@ export class PlayerWindowStrokes {
     for (const at of places) {
       if (stroke.points.length >= MAX_PLAYER_STROKE_POINTS - 1 || !this.onMap(at)) continue;
       stroke.raw = at;
+      if (stroke.shape !== 'pen') continue;
       const last = stroke.points[stroke.points.length - 1] ?? null;
       const next = steadied(last, at, stroke.slack);
       if (last === null || next.x !== last.x || next.y !== last.y) stroke.points.push(next);
@@ -73,7 +82,7 @@ export class PlayerWindowStrokes {
     this.strokes.delete(pointer);
     const state = this.store.getState();
     // The line ends where the pointer was, not where the steadied line had come to
-    const drawing = playerDrawing('pen', [...stroke.points, stroke.raw], false, stroke.look, drawCell(state.grid));
+    const drawing = playerDrawing(stroke.shape, spanOf(stroke), false, stroke.look, drawCell(state.grid));
     if (drawing !== null && annotationRoom(levelObjects(state)).drawings > 0) state.addDrawing({ ...drawing, points: drawing.points.map(({ x, y }) => ({ x, y })), by: TABLE_AUTHOR });
     this.show();
   }
@@ -98,8 +107,8 @@ export class PlayerWindowStrokes {
     if (this.ports.show === undefined) return;
     const cell = drawCell(this.store.getState().grid);
     const shown = new Map<number, LiveDrawing>();
-    for (const [pointer, { points, look }] of this.strokes) {
-      const drawing = strokeUnderWay('pen', points, false, look, cell);
+    for (const [pointer, stroke] of this.strokes) {
+      const drawing = strokeUnderWay(stroke.shape, stroke.shape === 'pen' ? stroke.points : spanOf(stroke), false, stroke.look, cell);
       if (drawing !== null) shown.set(pointer, drawing);
     }
     this.ports.show(shown);

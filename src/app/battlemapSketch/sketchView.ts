@@ -26,14 +26,17 @@ export interface DrawnStroke extends SketchStroke {
   id: string;
 }
 
-/** The sketch a view's scene holds: every pen line in a sketch ink, in the order they were drawn, in squares. */
+/** The shapes a sketch line is drawn as: by hand, straight, or a square (whose points are its corners and the first again). */
+const SKETCH_SHAPES: ReadonlySet<string> = new Set(['pen', 'line', 'rectangle', 'free']);
+
+/** The sketch a view's scene holds: every line and square in a sketch ink, in the order they were drawn, in squares. */
 export function drawnStrokes(view: AtlasView): DrawnStroke[] {
   const state = view.getStore().getState();
   const size = state.grid?.size ?? 0;
   const cell = size > 0 ? size : 1;
   const drawn: (DrawnStroke & { at: number })[] = [];
   for (const annotation of annotationList(levelObjects(state))) {
-    if (annotation.kind !== 'drawing' || annotation.shape !== 'pen') continue;
+    if (annotation.kind !== 'drawing' || !SKETCH_SHAPES.has(annotation.shape)) continue;
     const pen = penOfInk(annotation.color);
     if (!pen) continue;
     drawn.push({ id: annotation.id, pen, points: annotation.points.map((p) => ({ x: p.x / cell, y: p.y / cell })), at: annotation.record.timestamp });

@@ -17,6 +17,8 @@ interface Table {
   enabled: boolean;
   drawing: boolean;
   sketching: boolean;
+  shape: 'pen' | 'line' | 'rectangle';
+  erased: { x: number; y: number; reach: number }[] | null;
   source: PlayerFrameSource | null;
   place(id: string): [number, number];
   drawings(): number;
@@ -46,6 +48,8 @@ function table(): Table {
     enabled: true,
     drawing: false,
     sketching: false,
+    shape: 'pen',
+    erased: null,
     source,
     place: (id) => {
       const at = store.getState().objects.tokens[id];
@@ -59,6 +63,8 @@ function table(): Table {
     source: () => made.source,
     drawing: () => made.drawing || made.sketching,
     drawsOnly: () => made.sketching,
+    shape: () => made.shape,
+    eraser: () => (made.erased === null ? null : (at, reach) => void made.erased?.push({ ...at, reach })),
     look: () => ({ colour: '#086ddd', size: 'm' }),
     setTimer: (run, ms) => setTimeout(run, ms) as unknown as number,
     clearTimer: (timer) => clearTimeout(timer),
@@ -100,6 +106,36 @@ describe('pointers on the players\' picture', () => {
     expect(t.drawings()).toBe(1);
     expect(t.pointers.down(2, { x: 1500, y: 1500 }, 1)).toBe(true);
     expect(t.pointers.up(2, { x: 1500, y: 1500 })).toBeNull();
+  });
+
+  it('draw a square from where they came down to where they let go, and a straight line likewise', () => {
+    const t = table();
+    t.sketching = true;
+    t.shape = 'rectangle';
+    t.pointers.down(1, { x: 300, y: 300 }, 1);
+    t.pointers.move(1, [{ x: 500, y: 350 }, { x: 900, y: 700 }]);
+    t.pointers.up(1, { x: 900, y: 700 });
+    t.shape = 'line';
+    t.pointers.down(2, { x: 300, y: 1200 }, 1);
+    t.pointers.move(2, [{ x: 500, y: 1500 }, { x: 900, y: 1300 }]);
+    t.pointers.up(2, { x: 900, y: 1300 });
+    const drawn = Object.values(t.store.getState().objects.drawings);
+    const xs = (points: readonly { x: number; y: number }[]): number[] => [...new Set(points.map((point) => point.x))].sort((a, b) => a - b);
+    expect(drawn.map((drawing) => drawing.type)).toEqual(['rectangle', 'line']);
+    expect(xs(drawn[0]?.points ?? [])).toEqual([300, 900]);
+    expect(drawn[1]?.points).toEqual([{ x: 300, y: 1200 }, { x: 900, y: 1300 }]);
+  });
+
+  it('erase where they go while the eraser is in hand, and draw nothing', () => {
+    const t = table();
+    t.sketching = true;
+    t.erased = [];
+    expect(t.pointers.down(1, { x: 300, y: 300 }, 2)).toBe(true);
+    t.pointers.move(1, [{ x: 320, y: 300 }, { x: 340, y: 300 }]);
+    t.pointers.up(1, { x: 340, y: 300 });
+    expect(t.erased.map((place) => place.x)).toEqual([300, 320, 340]);
+    expect(t.erased[0]?.reach).toBe(28);
+    expect(t.drawings()).toBe(0);
   });
 
   it('name the pin a finger tapped, and nothing where it slid away, was lost, or a token stood over the pin', () => {

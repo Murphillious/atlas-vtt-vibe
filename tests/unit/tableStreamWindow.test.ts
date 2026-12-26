@@ -74,7 +74,7 @@ function streamTo(open: () => StreamedWindow | null): TableStream {
       return () => void shown.listeners.delete(listener);
     },
     boardImage: async (blob): Promise<BoardImage | null> => (blob.type === 'image/png' ? { mime: blob.type, bytes: new Uint8Array(await blob.arrayBuffer()) } : null),
-    sketch: { state: () => ({ on: false, kind: 'cave', pen: 'wall', busy: false, preview: false }), onChange: () => () => undefined, act: () => undefined },
+    sketch: { state: () => ({ on: false, kind: 'cave', size: 'medium', pen: 'wall', tool: 'free', busy: false, preview: false }), onChange: () => () => undefined, act: () => undefined },
     layout: () => ({ rotation: 0, trackerEdge: 'right', trackerFacing: 0 }),
     now: () => performance.now(),
     setTimer: (run, ms) => window.setTimeout(run, ms),

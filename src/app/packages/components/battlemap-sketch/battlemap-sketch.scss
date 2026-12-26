@@ -47,3 +47,11 @@
   font-size: var(--font-ui-small);
   white-space: nowrap;
 }
+
+// Between the ways to draw and the inks to draw in
+.atlas-battlemap-sketch__rule {
+  align-self: center;
+  width: 1px;
+  height: 18px;
+  background: var(--background-modifier-border);
+}

@@ -21,11 +21,15 @@ describe('the battlemap sketch\'s buttons on the table\'s page', () => {
     const draw = tableSketchControls(() => undefined);
     const bar = document.querySelector<HTMLElement>('#sketch');
     expect(bar?.hidden).toBe(true);
-    draw({ on: true, kind: 'building', pen: 'rock', busy: false });
+    draw({ on: true, kind: 'building', size: 'large', pen: 'rock', tool: 'square', busy: false });
     expect(bar?.hidden).toBe(false);
     expect(button('kind:building').getAttribute('aria-pressed')).toBe('true');
     expect(button('kind:cave').getAttribute('aria-pressed')).toBe('false');
+    expect(['size:small', 'size:medium', 'size:large'].map((asked) => button(asked).getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
     expect(button('pen:rock').getAttribute('aria-pressed')).toBe('true');
+    expect(['tool:free', 'tool:square'].map((asked) => button(asked).getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+    draw({ on: true, kind: 'building', size: 'large', pen: 'rock', tool: 'eraser', busy: false });
+    expect([button('tool:eraser').getAttribute('aria-pressed'), button('pen:rock').getAttribute('aria-pressed')]).toEqual(['true', 'false']);
     expect(button('pen:wall').getAttribute('aria-pressed')).toBe('false');
     draw({ on: false });
     expect(bar?.hidden).toBe(true);
@@ -35,10 +39,11 @@ describe('the battlemap sketch\'s buttons on the table\'s page', () => {
     const told: object[] = [];
     tableSketchControls((note) => told.push(note));
     button('kind:building').click();
+    button('size:small').click();
     button('pen:door').click();
     button('undo').click();
     button('done').click();
-    expect(told).toEqual([{ t: 'sketch', do: 'kind', value: 'building' }, { t: 'sketch', do: 'pen', value: 'door' }, { t: 'sketch', do: 'undo' }, { t: 'sketch', do: 'done' }]);
+    expect(told).toEqual([{ t: 'sketch', do: 'kind', value: 'building' }, { t: 'sketch', do: 'size', value: 'small' }, { t: 'sketch', do: 'pen', value: 'door' }, { t: 'sketch', do: 'undo' }, { t: 'sketch', do: 'done' }]);
   });
 
   it('discard only on a second tap that comes soon', () => {
@@ -61,7 +66,7 @@ describe('the battlemap sketch\'s buttons on the table\'s page', () => {
     expect(button('done').hidden).toBe(false);
     draw({ on: true, kind: 'cave', pen: 'wall', busy: false, preview: true });
     expect(['back', 'keep'].map((asked) => button(asked).hidden)).toEqual([false, false]);
-    expect(['kind:cave', 'pen:wall', 'undo', 'cancel', 'done'].map((asked) => button(asked).hidden)).toEqual([true, true, true, true, true]);
+    expect(['kind:cave', 'size:large', 'tool:line', 'pen:wall', 'undo', 'cancel', 'done'].map((asked) => button(asked).hidden)).toEqual([true, true, true, true, true, true, true]);
     button('back').click();
     button('keep').click();
     expect(told).toEqual([{ t: 'sketch', do: 'back' }, { t: 'sketch', do: 'keep' }]);

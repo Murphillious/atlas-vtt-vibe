@@ -13,11 +13,23 @@ export type SketchPen = 'wall' | 'rock' | 'opening' | 'door';
 export const SKETCH_KINDS: readonly SketchKind[] = ['cave', 'building'];
 export const SKETCH_PENS: readonly SketchPen[] = ['wall', 'rock', 'opening', 'door'];
 
-/** The sheet a sketch is drawn on, in squares: 16:9, as a widescreen display shows it whole. */
-export const SKETCH_CANVAS = { columns: 32, rows: 18 } as const;
+/** How many squares the sheet has: fewer and larger ones for a skirmish in one room, more and smaller ones for a wider place. */
+export type SketchSize = 'small' | 'medium' | 'large';
 
-/** Pixels a square of the sheet has. */
-export const SKETCH_CELL_PX = 70;
+export const SKETCH_SIZES: readonly SketchSize[] = ['small', 'medium', 'large'];
+
+/** The sheet of each size, in squares: always 16:9, as a widescreen display shows it whole. */
+export const SKETCH_SHEETS: Readonly<Record<SketchSize, { readonly columns: number; readonly rows: number }>> = {
+  small: { columns: 16, rows: 9 },
+  medium: { columns: 32, rows: 18 },
+  large: { columns: 48, rows: 27 },
+};
+
+/** The sheet's picture in pixels, whatever its size: every size's squares are whole pixels of it, so a line keeps its place when the size changes. */
+export const SKETCH_SHEET_PX = { width: 3360, height: 1890 } as const;
+
+/** Pixels a square of the sheet has at `size`. */
+export const sketchCellPx = (size: SketchSize): number => SKETCH_SHEET_PX.width / SKETCH_SHEETS[size].columns;
 
 /** Each pen's ink: ones the table's pencil has, so a board needs no new colours. */
 export const SKETCH_INKS: Readonly<Record<SketchPen, string>> = {
@@ -45,5 +57,6 @@ export interface SketchStroke {
   points: readonly SheetPoint[];
 }
 
+export const isSketchSize = (value: unknown): value is SketchSize => value === 'small' || value === 'medium' || value === 'large';
 export const isSketchKind = (value: unknown): value is SketchKind => value === 'cave' || value === 'building';
 export const isSketchPen = (value: unknown): value is SketchPen => value === 'wall' || value === 'rock' || value === 'opening' || value === 'door';

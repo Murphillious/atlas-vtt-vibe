@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SKETCH_CANVAS, penOfInk, SKETCH_INKS, type SheetPoint, type SketchStroke } from '../../../src/app/battlemapSketch/sketchInks';
+import { SKETCH_SHEETS, SKETCH_SHEET_PX, SKETCH_SIZES, sketchCellPx, penOfInk, SKETCH_INKS, type SheetPoint, type SketchStroke } from '../../../src/app/battlemapSketch/sketchInks';
 import { sketchModel } from '../../../src/app/battlemapSketch/sketchModel';
 import { sketchFloor } from '../../../src/app/battlemapSketch/sketchRaster';
 import { mapLayout } from '../../../src/app/dungeons/render/layoutSize';
@@ -10,7 +10,7 @@ import { DEFAULT_VIEW } from '../../../src/app/dungeons/style';
 import { dungeonStyle } from '../../../src/app/dungeons/styleCatalog';
 import { emptyModel } from '../../fixtures/dungeonModelBuilder';
 
-const SIZE = SKETCH_CANVAS;
+const SIZE = SKETCH_SHEETS.medium;
 const INK = dungeonStyle('print');
 
 /** A rectangle's outline as one closed line, wobbling a little as a hand does. */
@@ -193,5 +193,28 @@ describe('the inks', () => {
   it('name their pens', () => {
     for (const pen of ['wall', 'rock', 'opening', 'door'] as const) expect(penOfInk(SKETCH_INKS[pen].toUpperCase())).toBe(pen);
     expect(penOfInk('#123456')).toBeNull();
+  });
+});
+
+describe('the sheet\'s sizes', () => {
+  it('are all 16:9, with squares of whole pixels that fill the one picture', () => {
+    for (const size of SKETCH_SIZES) {
+      const { columns, rows } = SKETCH_SHEETS[size];
+      expect(columns * 9).toBe(rows * 16);
+      expect(Number.isInteger(sketchCellPx(size))).toBe(true);
+      expect([columns * sketchCellPx(size), rows * sketchCellPx(size)]).toEqual([SKETCH_SHEET_PX.width, SKETCH_SHEET_PX.height]);
+    }
+  });
+
+  it('read one drawn loop as fewer or more squares of floor', () => {
+    // A loop over the middle half of the sheet, in pixels of its picture
+    const loop = [[840, 472], [2520, 472], [2520, 1418], [840, 1418], [840, 472]] as const;
+    const floors = SKETCH_SIZES.map((size) => {
+      const cell = sketchCellPx(size);
+      return sketchModel([{ pen: 'wall', points: loop.map(([x, y]) => ({ x: x / cell, y: y / cell })) }], 'building', SKETCH_SHEETS[size])?.floors[0]?.rooms[0]?.cells?.length ?? 0;
+    });
+    expect(floors[0]).toBeGreaterThan(0);
+    expect(floors[1]).toBeGreaterThan(floors[0]! * 3);
+    expect(floors[2]).toBeGreaterThan(floors[1]! * 2);
   });
 });

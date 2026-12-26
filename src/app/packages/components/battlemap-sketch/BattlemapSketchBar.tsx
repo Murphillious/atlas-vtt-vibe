@@ -1,8 +1,8 @@
 import React, { useSyncExternalStore } from 'react';
 import { BrickWall, Check, DoorClosed, DoorOpen, Mountain, PencilLine, Undo2, X } from 'lucide-react';
 import { finishSketch } from '../../../battlemapSketch/finishSketch';
-import { SKETCH_INKS, type SketchKind, type SketchPen } from '../../../battlemapSketch/sketchInks';
-import { cancelSketch, setSketchKind, setSketchPen, undoSketchStroke } from '../../../battlemapSketch/sketchSession';
+import { SKETCH_INKS, SKETCH_SHEETS, SKETCH_SIZES, type SketchKind, type SketchPen, type SketchSize } from '../../../battlemapSketch/sketchInks';
+import { cancelSketch, setSketchKind, setSketchPen, setSketchSize, undoSketchStroke } from '../../../battlemapSketch/sketchSession';
 import { backToSketch, keepSketchMap } from '../../../battlemapSketch/sketchPreview';
 import { sketchStateOf } from '../../../battlemapSketch/sketchState';
 import { t } from '../../../i18n';
@@ -20,6 +20,14 @@ const KINDS: readonly SegmentedOption<SketchKind>[] = [
   { value: 'building', label: t('tableStream.sketch.kind.building') },
 ];
 
+const SIZE_NAMES: Readonly<Record<SketchSize, string>> = {
+  small: t('tableStream.sketch.size.small'),
+  medium: t('tableStream.sketch.size.medium'),
+  large: t('tableStream.sketch.size.large'),
+};
+
+const SIZES: readonly SegmentedOption<SketchSize>[] = SKETCH_SIZES.map((size) => ({ value: size, label: t('tableStream.sketch.size.squares', SKETCH_SHEETS[size]), ariaLabel: SIZE_NAMES[size] }));
+
 const PENS: readonly { pen: SketchPen; icon: typeof BrickWall; label: string }[] = [
   { pen: 'wall', icon: BrickWall, label: t('tableStream.sketch.pen.wall') },
   { pen: 'rock', icon: Mountain, label: t('tableStream.sketch.pen.rock') },
@@ -29,7 +37,7 @@ const PENS: readonly { pen: SketchPen; icon: typeof BrickWall; label: string }[]
 
 /**
  * The battlemap sketch's bar (GM only, below the scene tabs while a sketch runs and its sheet is
- * the scene shown): what the map becomes, the pen in hand (each with its ink under it), taking the
+ * the scene shown): what the map becomes, how many squares the sheet has, the pen in hand (each with its ink under it), taking the
  * last line back, and ending the sketch with or without a map. Once the map is made, the bar
  * stands on the map and on the sheet alike and asks one thing: keep the map, or go back to the sketch.
  */
@@ -61,6 +69,7 @@ export function BattlemapSketchBar(): React.ReactElement | null {
       <div className="atlas-battlemap-sketch" role="group" aria-label={t('tableStream.sketch.bar')}>
         <div className="atlas-vtt-toolbar">
           <SegmentedControl value={sketch.kind} options={KINDS} onChange={(kind) => setSketchKind(app, kind)} ariaLabel={t('tableStream.sketch.kind')} disabled={sketch.busy} pill />
+          <SegmentedControl value={sketch.size} options={SIZES} onChange={(size) => setSketchSize(app, size)} ariaLabel={t('tableStream.sketch.size')} disabled={sketch.busy} pill />
           {PENS.map(({ pen, icon, label }) => (
             <span key={pen} className="atlas-battlemap-sketch__pen" style={{ '--atlas-battlemap-sketch-ink': SKETCH_INKS[pen] } as React.CSSProperties}>
               <ToolButton icon={icon} label={label} isActive={sketch.pen === pen} disabled={sketch.busy} onClick={() => setSketchPen(app, pen)} tooltipSide="bottom" />

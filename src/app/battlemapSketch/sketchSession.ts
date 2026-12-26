@@ -12,10 +12,13 @@ import { AssetThumbnailService, THUMBNAIL_SPEC } from '../services/AssetThumbnai
 import { presentTab } from '../services/PlayerWindowPresenter';
 import { PlayerWindowService } from '../services/PlayerWindowService';
 import { showNotice } from '../ui/notice';
-import { SKETCH_CELL_PX, SKETCH_INKS, type SketchKind, type SketchPen } from './sketchInks';
+import { SKETCH_INKS, sketchCellPx, type SketchKind, type SketchPen, type SketchSize } from './sketchInks';
 import { sketchPaper } from './sketchPaper';
 import { sketchStateOf } from './sketchState';
 import { drawnStrokes, viewOfScene, viewShowing } from './sketchView';
+
+/** The sheet a sketch starts on. */
+const START_SIZE: SketchSize = 'medium';
 
 /** The collection a sketch's scenes go to: the one of the scene the GM is on, else the default one. */
 function collectionFor(app: App, assetService: AssetService): string {
@@ -63,14 +66,13 @@ export async function startSketch(app: App): Promise<void> {
       collection,
       baseName: t('tableStream.sketch.sheetName'),
       maps: [{ image, name: (scene) => scene }],
-      // The sheet draws its own squares
-      content: (paths) => mapSceneFile(settings, sheetPath = paths[0]!, { grid: { size: SKETCH_CELL_PX, offsetX: 0, offsetY: 0, visible: false }, walls: {}, lights: {}, lighting: { enabled: false, ambient: 1 } }),
+      content: (paths) => mapSceneFile(settings, sheetPath = paths[0]!, { grid: { size: sketchCellPx(START_SIZE), offsetX: 0, offsetY: 0, visible: true }, walls: {}, lights: {}, lighting: { enabled: false, ambient: 1 } }),
     });
     if (!written.ok) throw new Error(written.problem);
     app.workspace.trigger(REFRESH_ASSETS);
     if (!(await openCreatedScene(app, written.scenePath, written.name))) return;
     const before = viewOfScene(app, written.scenePath)?.getStore().getState();
-    sketches.set({ scenePath: written.scenePath, sheetPath, kind: 'cave', pen: 'wall', busy: false, preview: null, before: before ? { drawTool: before.drawTool, tool: before.activeTool } : null });
+    sketches.set({ scenePath: written.scenePath, sheetPath, kind: 'cave', size: START_SIZE, pen: 'wall', busy: false, preview: null, before: before ? { drawTool: before.drawTool, tool: before.activeTool } : null });
     takePen(app, written.scenePath, 'wall');
     await presentWhereShown(app, written.scenePath);
   } catch (error) {
@@ -81,6 +83,20 @@ export async function startSketch(app: App): Promise<void> {
 
 export function setSketchKind(app: App, kind: SketchKind): void {
   if (!sketchStateOf(app).get()?.preview) sketchStateOf(app).change({ kind });
+}
+
+/**
+ * Gives the sheet more or fewer squares. The lines stay where they are on it and are read by the
+ * new squares, so a sketch can be made finer or coarser after it was drawn.
+ */
+export function setSketchSize(app: App, size: SketchSize): void {
+  const sketches = sketchStateOf(app);
+  const sketch = sketches.get();
+  if (!sketch || sketch.busy || sketch.preview || sketch.size === size) return;
+  const state = viewShowing(app, sketch.scenePath)?.getStore().getState();
+  if (!state?.grid) return;
+  state.setGrid({ ...state.grid, size: sketchCellPx(size) });
+  sketches.change({ size });
 }
 
 /** Takes another pen, in the GM's Draw tool and for the table alike. */

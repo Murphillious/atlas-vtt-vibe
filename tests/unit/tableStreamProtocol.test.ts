@@ -156,13 +156,13 @@ describe('the battlemap sketch a table page steers', () => {
     expect(parsePageNote('{"t":"sketch","do":"pen","value":"door"}')).toEqual({ t: 'sketch', do: 'pen', value: 'door' });
     expect(parsePageNote('{"t":"sketch","do":"brush","value":"water"}')).toEqual({ t: 'sketch', do: 'brush', value: 'water' });
     expect(parsePageNote('{"t":"sketch","do":"brush","value":"wall"}')).toBeNull();
-    for (const act of ['undo', 'done', 'cancel', 'back', 'keep']) expect(parsePageNote(JSON.stringify({ t: 'sketch', do: act, value: 'x' }))).toEqual({ t: 'sketch', do: act });
+    for (const act of ['descend', 'turn', 'undo', 'done', 'cancel', 'back', 'keep']) expect(parsePageNote(JSON.stringify({ t: 'sketch', do: act, value: 'x' }))).toEqual({ t: 'sketch', do: act });
     for (const text of ['{"t":"sketch"}', '{"t":"sketch","do":"kind","value":"fortress"}', '{"t":"sketch","do":"look","value":"crayon"}', '{"t":"sketch","do":"display","value":"55"}', '{"t":"sketch","do":"size","value":"large"}', '{"t":"sketch","do":"pen"}', '{"t":"sketch","do":"pen","value":"cave"}', '{"t":"sketch","do":"erase"}']) expect(parsePageNote(text)).toBeNull();
   });
 
   it('has its buttons on the page, each naming what it asks for', () => {
     const html = tablePageHtml();
-    for (const asked of ['hide', 'show', 'marks', 'grid:up', 'grid:down', 'tool:free', 'tool:line', 'tool:square', 'tool:eraser', 'pen:wall', 'pen:rock', 'brush:foliage', 'brush:water', 'brush:mushrooms', 'pen:opening', 'pen:door', 'undo', 'cancel', 'done']) expect(html).toContain(`data-sketch="${asked}"`);
+    for (const asked of ['hide', 'show', 'marks', 'grid:up', 'grid:down', 'tool:free', 'tool:line', 'tool:square', 'tool:eraser', 'pen:wall', 'pen:rock', 'brush:foliage', 'brush:water', 'brush:mushrooms', 'pen:opening', 'pen:door', 'brush:stonePit', 'brush:hole', 'brush:woodSteps', 'descend', 'turn', 'undo', 'cancel', 'done', 'back', 'keep']) expect(html).toContain(`data-sketch="${asked}"`);
     expect(html).toContain('tableSketchControls:');
   });
 });

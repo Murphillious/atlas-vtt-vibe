@@ -1,6 +1,6 @@
 import type { App } from 'obsidian';
 import type { SheetPoint } from './sketchInks';
-import { sketchStateOf } from './sketchState';
+import { drawnScene, sketchStateOf } from './sketchState';
 import { drawnStrokes, viewShowing } from './sketchView';
 
 /** Whether a line comes within `reach` of `at`, all in the same unit. */
@@ -23,7 +23,7 @@ export function lineNear(points: readonly SheetPoint[], at: SheetPoint, reach: n
 /** Takes away every line of the sketch within `reach` world pixels of the world point `at`: what the eraser does on the players' picture. */
 export function eraseSketchAt(app: App, at: SheetPoint, reach: number): void {
   const sketch = sketchStateOf(app).get();
-  const view = sketch && !sketch.busy && !sketch.preview ? viewShowing(app, sketch.scenePath) : null;
+  const view = sketch && !sketch.busy ? viewShowing(app, drawnScene(sketch)) : null;
   const state = view?.getStore().getState();
   const cell = state?.grid?.size ?? 0;
   if (!view || !state || !(cell > 0)) return;

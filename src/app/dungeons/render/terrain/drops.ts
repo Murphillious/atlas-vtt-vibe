@@ -10,12 +10,13 @@ import { insetRuns } from '../shore';
 /**
  * A drop into the floor: its lip, the face below it (lit where it looks towards the light, dark
  * where it looks away and lies in the lip's shadow), ledges stepping down the face, then what lies
- * at the bottom: darkness for a void, a dim floor for a pit or the floor below.
+ * at the bottom: darkness for a void, a dim floor for a pit or the floor below, a floor all but
+ * lost in the dark for a deep pit.
  */
-export type DropBottom = 'void' | 'floor' | 'pit';
+export type DropBottom = 'void' | 'floor' | 'pit' | 'deep';
 
 /** How wide the face of a drop shows, in cells, by what lies below. */
-export const FACE: Record<DropBottom, number> = { void: 0.3, floor: 0.3, pit: 0.2 };
+export const FACE: Record<DropBottom, number> = { void: 0.3, floor: 0.3, pit: 0.2, deep: 0.3 };
 
 /** Distance into the drop from its lip, and the way into it, from its outlines. */
 export function dropDepth(hand: Hand, rings: readonly Vec[][]): { depth: Field; inward: (x: number, y: number) => Vec } {
@@ -42,6 +43,7 @@ export function dropTone(depth: Field, inward: (x: number, y: number) => Vec, bo
     if (d < face) return Math.max(0, Math.min(1, faceTone));
     if (bottom === 'pit') return 0.5 - 0.1 * lit;
     if (bottom === 'floor') return 0.62;
+    if (bottom === 'deep') return 0.8;
     return Math.min(1, 0.86 + 0.14 * smoothstep(face, face + 0.6, d));
   };
 }

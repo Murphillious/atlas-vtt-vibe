@@ -3,7 +3,8 @@ import { annotationList } from '../annotations/annotationList';
 import type { AtlasView } from '../atlas-view';
 import { ATLAS_VIEW_TYPE, isAtlasView } from '../atlasViewType';
 import { levelObjects } from '../levels/levelObjects';
-import { markOfInk, type SketchStroke } from './sketchInks';
+import { strokeWidth } from '../annotations/drawSizes';
+import { markOfInk, TURNED_SIZE, type SketchStroke } from './sketchInks';
 
 /** The Atlas view that has the scene at `scenePath` among its tabs, or null. */
 export function viewOfScene(app: App, scenePath: string): AtlasView | null {
@@ -29,6 +30,9 @@ export interface DrawnStroke extends SketchStroke {
 /** The shapes a sketch line is drawn as: by hand, straight, or a square (whose points are its corners and the first again). */
 const SKETCH_SHAPES: ReadonlySet<string> = new Set(['pen', 'line', 'rectangle', 'free']);
 
+/** Whether a line is as thick as one that marks steps turned across their mark, and no paint by squares, which is thicker and see-through. */
+const turned = (line: { width: number; opacity: number }, cell: number): boolean => line.opacity === 1 && line.width > (strokeWidth('m', cell) + strokeWidth(TURNED_SIZE, cell)) / 2;
+
 /** The sketch a view's scene holds: every line and square in a sketch ink, in the order they were drawn, in squares. */
 export function drawnStrokes(view: AtlasView): DrawnStroke[] {
   const state = view.getStore().getState();
@@ -39,7 +43,7 @@ export function drawnStrokes(view: AtlasView): DrawnStroke[] {
     if (annotation.kind !== 'drawing' || !SKETCH_SHAPES.has(annotation.shape)) continue;
     const mark = markOfInk(annotation.color);
     if (!mark) continue;
-    drawn.push({ id: annotation.id, ...mark, ...(annotation.opacity < 1 && { cells: true as const }), points: annotation.points.map((p) => ({ x: p.x / cell, y: p.y / cell })), at: annotation.record.timestamp });
+    drawn.push({ id: annotation.id, ...mark, ...(annotation.opacity < 1 && { cells: true as const }), ...(annotation.dash !== null && { flip: true as const }), ...(turned(annotation, cell) && { turn: true as const }), points: annotation.points.map((p) => ({ x: p.x / cell, y: p.y / cell })), at: annotation.record.timestamp });
   }
   return drawn.sort((a, b) => a.at - b.at).map(({ at: _at, ...stroke }) => stroke);
 }

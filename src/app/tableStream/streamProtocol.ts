@@ -74,8 +74,15 @@ export interface SketchBoard {
   readonly brush: SketchBrush;
   /** How a press draws, or that it erases. */
   readonly tool: SketchTool;
+  /** Steps drawn now lead down the way they are drawn. */
+  readonly descend: boolean;
+  /** Steps drawn now run across the shorter side of their mark. */
+  readonly across: boolean;
   readonly busy: boolean;
+  /** The map made of it is shown: it is drawn on, drawn anew, kept or taken back. */
   readonly preview: boolean;
+  /** It has a sheet to go back to; a kept map taken up again has none. */
+  readonly sheet: boolean;
 }
 
 /** What a button of the sketch on the page asks for. */
@@ -84,7 +91,7 @@ export type SketchAct =
   | { readonly do: 'pen'; readonly value: SketchPen }
   | { readonly do: 'brush'; readonly value: SketchBrush }
   | { readonly do: 'tool'; readonly value: SketchTool }
-  | { readonly do: 'undo' | 'done' | 'cancel' | 'back' | 'keep' };
+  | { readonly do: 'descend' | 'turn' | 'undo' | 'done' | 'cancel' | 'back' | 'keep' };
 
 /** A place on the picture as a share of its width and height: (0, 0) its top left, (1, 1) its bottom right. */
 export interface PicturePoint {
@@ -177,7 +184,7 @@ function sketchNote(value: object): PageNote | null {
   if (act === 'tool') return isSketchTool(picked) ? { t: 'sketch', do: act, value: picked } : null;
   if (act === 'brush') return isSketchBrush(picked) ? { t: 'sketch', do: act, value: picked } : null;
   if (act === 'pen') return isSketchPen(picked) ? { t: 'sketch', do: act, value: picked } : null;
-  return act === 'undo' || act === 'done' || act === 'cancel' || act === 'back' || act === 'keep' ? { t: 'sketch', do: act } : null;
+  return act === 'descend' || act === 'turn' || act === 'undo' || act === 'done' || act === 'cancel' || act === 'back' || act === 'keep' ? { t: 'sketch', do: act } : null;
 }
 
 const POINTER_KINDS = { d: 'down', m: 'move', u: 'up', c: 'cancel' } as const;

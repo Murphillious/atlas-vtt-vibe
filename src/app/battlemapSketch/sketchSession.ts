@@ -13,9 +13,9 @@ import { presentTab } from '../services/PlayerWindowPresenter';
 import { PlayerWindowService } from '../services/PlayerWindowService';
 import { showNotice } from '../ui/notice';
 import type { DungeonStyleId } from '../dungeons/styleCatalog';
-import { SKETCH_GRID, sketchCellPx, sketchInk, steppedGrid, type SketchBrush, type SketchDisplay, type SketchKind, type SketchPen, type SketchTool } from './sketchInks';
+import { isStepsBrush, SKETCH_GRID, TURNED_SIZE, sketchCellPx, sketchInk, steppedGrid, type SketchBrush, type SketchDisplay, type SketchKind, type SketchPen, type SketchTool } from './sketchInks';
 import { sketchPaper } from './sketchPaper';
-import { sketchStateOf } from './sketchState';
+import { drawnScene, sketchStateOf, type RunningSketch } from './sketchState';
 import { drawnStrokes, viewOfScene, viewShowing } from './sketchView';
 
 /** The sheet a sketch starts on. */
@@ -32,16 +32,21 @@ function collectionFor(app: App, assetService: AssetService): string {
 const DRAW_MODE = { free: 'pen', line: 'line', square: 'rectangle', cells: 'pen', eraser: 'eraser' } as const;
 
 /**
- * How a sketch tool's line looks. Paint by squares is a broad see-through line: that its ink is
- * see-through is what says, on the sheet, that it fills squares (`drawnStrokes`).
+ * How a sketch's line looks. Paint by squares is a broad see-through line; steps that lead down are
+ * dashed, and steps turned across their mark a thick line: these are what say so on the sheet,
+ * where a line's ink says the rest (`drawnStrokes`).
  */
-export const paintLook = (tool: SketchTool): { size: 'm' | 'xl'; seeThrough: boolean } => (tool === 'cells' ? { size: 'xl', seeThrough: true } : { size: 'm', seeThrough: false });
+export function sketchLook(sketch: Pick<RunningSketch, 'pen' | 'brush' | 'tool' | 'descend' | 'turn'>): { size: 'm' | 'l' | 'xl'; seeThrough: boolean; dash: 'dashed' | null } {
+  const steps = sketch.pen === 'brush' && isStepsBrush(sketch.brush);
+  const dash = steps && sketch.descend ? 'dashed' as const : null;
+  return sketch.tool === 'cells' ? { size: 'xl', seeThrough: true, dash } : { size: steps && sketch.turn ? TURNED_SIZE : 'm', seeThrough: false, dash };
+}
 
-/** The Draw tool as the sketch's: a plain line, straight line or square in the pen's ink, which players see, or its eraser taking whole lines. */
-export function takePen(app: App, scenePath: string, ink: string, tool: SketchTool = 'free'): void {
-  const state = viewOfScene(app, scenePath)?.getStore().getState();
+/** The Draw tool as the sketch's, on the scene it is drawn on now: a plain line, straight line or square in the pen's ink, which players see, or its eraser taking whole lines. */
+export function takePen(app: App, sketch: Pick<RunningSketch, 'scenePath' | 'preview' | 'pen' | 'brush' | 'tool' | 'descend' | 'turn'>): void {
+  const state = viewOfScene(app, drawnScene(sketch))?.getStore().getState();
   if (!state) return;
-  state.setDrawTool({ mode: DRAW_MODE[tool], color: ink, ...paintLook(tool), players: true, layer: 'above', dash: null, ends: null, curved: false, fill: null, eraseWhole: true });
+  state.setDrawTool({ mode: DRAW_MODE[sketch.tool], color: sketchInk(sketch.pen, sketch.brush), ...sketchLook(sketch), players: true, layer: 'above', ends: null, curved: false, fill: null, eraseWhole: true });
   state.setActiveTool('draw');
 }
 
@@ -82,8 +87,9 @@ export async function startSketch(app: App): Promise<void> {
     app.workspace.trigger(REFRESH_ASSETS);
     if (!(await openCreatedScene(app, written.scenePath, written.name))) return;
     const before = viewOfScene(app, written.scenePath)?.getStore().getState();
-    sketches.set({ scenePath: written.scenePath, sheetPath, kind: 'cavern', look: 'print', display: START_DISPLAY, grid: SKETCH_GRID.start, pen: 'wall', brush: 'foliage', tool: 'free', busy: false, preview: null, before: before ? { drawTool: before.drawTool, tool: before.activeTool } : null });
-    takePen(app, written.scenePath, sketchInk('wall', 'foliage'));
+    const sketch: RunningSketch = { scenePath: written.scenePath, sheetPath, kind: 'cavern', look: 'print', display: START_DISPLAY, grid: SKETCH_GRID.start, pen: 'wall', brush: 'foliage', tool: 'free', descend: false, turn: false, busy: false, preview: null, before: before ? { drawTool: before.drawTool, tool: before.activeTool } : null };
+    sketches.set(sketch);
+    takePen(app, sketch);
     await presentWhereShown(app, written.scenePath);
   } catch (error) {
     console.error('[Atlas] A battlemap sketch could not be started', error);
@@ -91,12 +97,13 @@ export async function startSketch(app: App): Promise<void> {
   }
 }
 
+/** What the map is, and the look it is drawn in: also for a map already made, which is then drawn anew in it. */
 export function setSketchKind(app: App, kind: SketchKind): void {
-  if (!sketchStateOf(app).get()?.preview) sketchStateOf(app).change({ kind });
+  sketchStateOf(app).change({ kind });
 }
 
 export function setSketchLook(app: App, look: DungeonStyleId): void {
-  if (!sketchStateOf(app).get()?.preview) sketchStateOf(app).change({ look });
+  sketchStateOf(app).change({ look });
 }
 
 /**
@@ -125,38 +132,44 @@ export function stepSketchGrid(app: App, by: 1 | -1): void {
   if (sketch) setSketchSheet(app, sketch.display, steppedGrid(sketch.grid, by));
 }
 
-/** Takes another pen, in the GM's Draw tool and for the table alike. */
-export function setSketchPen(app: App, pen: SketchPen): void {
+/** Changes what is in hand, in the GM's Draw tool and for the table alike; nothing while a map is being made. */
+function takeUp(app: App, changes: Partial<Pick<RunningSketch, 'pen' | 'brush' | 'tool' | 'descend' | 'turn'>>): void {
   const sketches = sketchStateOf(app);
+  if (!sketches.get() || sketches.get()?.busy) return;
+  sketches.change(changes);
   const sketch = sketches.get();
-  if (!sketch || sketch.busy || sketch.preview) return;
-  // An ink is picked to draw with: the eraser is put down
-  const tool = sketch.tool === 'eraser' ? 'free' : sketch.tool;
-  sketches.change({ pen, tool });
-  takePen(app, sketch.scenePath, sketchInk(pen, sketch.brush), tool);
+  if (sketch) takePen(app, sketch);
+}
+
+/** Takes another pen. An ink is picked to draw with, so the eraser is put down. */
+export function setSketchPen(app: App, pen: SketchPen): void {
+  takeUp(app, { pen, ...(sketchStateOf(app).get()?.tool === 'eraser' && { tool: 'free' as const }) });
 }
 
 /** Takes the brush pen with `brush` in it. */
 export function setSketchBrush(app: App, brush: SketchBrush): void {
-  const sketches = sketchStateOf(app);
-  if (!sketches.get() || sketches.get()?.busy || sketches.get()?.preview) return;
-  sketches.change({ brush });
-  setSketchPen(app, 'brush');
+  takeUp(app, { brush, pen: 'brush', ...(sketchStateOf(app).get()?.tool === 'eraser' && { tool: 'free' as const }) });
 }
 
-/** Takes another way to draw, or the eraser, in the GM's Draw tool and for the table alike. */
+/** Takes another way to draw, or the eraser. */
 export function setSketchTool(app: App, tool: SketchTool): void {
-  const sketches = sketchStateOf(app);
-  const sketch = sketches.get();
-  if (!sketch || sketch.busy || sketch.preview) return;
-  sketches.change({ tool });
-  takePen(app, sketch.scenePath, sketchInk(sketch.pen, sketch.brush), tool);
+  takeUp(app, { tool });
 }
 
-/** Takes the sketch's last line back, whoever drew it. */
+/** Whether steps drawn from now lead down the way they are drawn. */
+export function setSketchDescend(app: App, descend: boolean): void {
+  takeUp(app, { descend });
+}
+
+/** Whether steps drawn from now run across the shorter side of their mark. */
+export function setSketchTurn(app: App, turn: boolean): void {
+  takeUp(app, { turn });
+}
+
+/** Takes the last line back, whoever drew it: of the sketch on its sheet, or of what was drawn on its map since that was made. */
 export function undoSketchStroke(app: App): void {
   const sketch = sketchStateOf(app).get();
-  const view = sketch && !sketch.busy && !sketch.preview ? viewShowing(app, sketch.scenePath) : null;
+  const view = sketch && !sketch.busy ? viewShowing(app, drawnScene(sketch)) : null;
   const last = view ? drawnStrokes(view).pop() : undefined;
   if (view && last) view.getStore().getState().removeObjects([last.id]);
 }
@@ -170,11 +183,13 @@ export async function discardSketch(app: App): Promise<void> {
   const sketch = sketches.get();
   if (!sketch) return;
   sketches.set(null);
-  const state = viewOfScene(app, sketch.scenePath)?.getStore().getState();
+  const state = viewOfScene(app, drawnScene(sketch))?.getStore().getState();
   if (state && sketch.before) {
     state.setDrawTool(sketch.before.drawTool);
     state.setActiveTool(sketch.before.tool === 'draw' ? 'move' : sketch.before.tool);
   }
+  // A kept map taken up again has no sheet to remove
+  if (sketch.scenePath === '') return;
   try {
     const assetService = AssetService.getInstance(app);
     const assets = await assetService.getAssets(collectionIdOfPath(sketch.scenePath) ?? undefined);

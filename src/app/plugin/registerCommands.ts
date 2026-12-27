@@ -2,6 +2,7 @@ import { TokenCreatorModal } from '../packages/components/asset-manager/token-cr
 import { Plugin, TFile, type WorkspaceLeaf } from 'obsidian';
 import { AtlasView } from '../atlas-view';
 import { DASHBOARD_VIEW_TYPE } from '../dashboard-view';
+import { resumeSketch } from '../battlemapSketch/sketchRecord';
 import { startSketch } from '../battlemapSketch/sketchSession';
 import { showDungeonGenerator } from '../packages/components/dungeon-generator/openDungeonGenerator';
 import { t } from '../i18n';
@@ -164,6 +165,12 @@ function registerMapCommands(plugin: Plugin, deps: CommandDependencies): void {
     id: 'sketch-battlemap',
     name: t('tableStream.sketch.command'),
     callback: () => runInBackground(startSketch(plugin.app), 'Starting a battlemap sketch'),
+  });
+
+  plugin.addCommand({
+    id: 'sketch-battlemap-more',
+    name: t('tableStream.sketch.resume'),
+    callback: () => runInBackground(resumeSketch(plugin.app, plugin.app.workspace.getActiveViewOfType(AtlasView)), 'Taking up a battlemap sketch'),
   });
 
   plugin.addCommand({

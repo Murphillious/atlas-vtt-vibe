@@ -1,6 +1,7 @@
 import type { CellPoint, DungeonColumn, DungeonProp, DungeonTree, DungeonWater, PropKind } from '../dungeons/model';
 import { hash2 } from '../dungeons/render/art/noise';
 import { subtractRings, unionRings } from '../dungeons/render/clipShapes';
+import { signedArea2 } from '../dungeons/render/geometry';
 import { clamp } from '../utils/math';
 import type { SheetPoint, SketchBrush, SketchStroke } from './sketchInks';
 import { crossedSquares, type SheetSize } from './sketchRaster';
@@ -62,13 +63,28 @@ function along(points: readonly SheetPoint[], step: number): SheetPoint[] {
 }
 
 /** A mark as a brush reads it: a row along a long, thin one, else one place at its middle; `reach` is half its mean breadth. */
-function placesOf(points: readonly SheetPoint[], step: number): { row: boolean; at: SheetPoint[]; reach: number } {
+export interface MarkShape {
+  row: boolean;
+  at: SheetPoint[];
+  reach: number;
+}
+
+function placesOf(points: readonly SheetPoint[], step: number): MarkShape {
   const xs = points.map((point) => point.x);
   const ys = points.map((point) => point.y);
   const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const [long, short] = [Math.max(maxX - minX, maxY - minY), Math.min(maxX - minX, maxY - minY)];
   const row = long > 1 && long > short * ROW_RATIO;
   return { row, at: row ? along(points, step) : [{ x: (minX + maxX) / 2, y: (minY + maxY) / 2 }], reach: (maxX - minX + maxY - minY) / 4 };
+}
+
+/** How near its start a mark must end, in squares, to be an outline and no line. */
+const CLOSING_GAP = 0.75;
+
+/** Whether a mark is an outline come back to its start round some ground: a long rectangle is a shape, where a line as long is a trench. */
+export function closes(points: readonly SheetPoint[]): boolean {
+  const [first, last] = [points[0], points[points.length - 1]];
+  return points.length >= 4 && first !== undefined && last !== undefined && Math.hypot(last.x - first.x, last.y - first.y) < CLOSING_GAP && Math.abs(signedArea2(points)) / 2 > CLOSING_GAP;
 }
 
 const round = (c: SheetPoint, radius: number): CellPoint[] => Array.from({ length: POOL_POINTS }, (_, k) => ({ x: c.x + Math.cos((k / POOL_POINTS) * Math.PI * 2) * radius, y: c.y + Math.sin((k / POOL_POINTS) * Math.PI * 2) * radius }));
@@ -99,10 +115,10 @@ export function sketchScenery(strokes: readonly SketchStroke[], size: SheetSize)
     if (brush === 'foliage') {
       for (const p of places) scenery.trees.push({ ...p, radius: row ? BUSH_RADIUS * (0.8 + 0.5 * chance(p.x, p.y, 1)) : clamp(reach, BUSH_RADIUS, MAX_RADIUS) });
     } else if (brush === 'water') {
-      if (!row && reach > POOL_RADIUS) scenery.water.push({ outline: stroke.points.map((p) => ({ x: p.x, y: p.y })) });
+      if ((!row || closes(stroke.points)) && reach > POOL_RADIUS) scenery.water.push({ outline: stroke.points.map((p) => ({ x: p.x, y: p.y })) });
       else for (const p of places) scenery.water.push({ outline: round(p, POOL_RADIUS) });
     } else if (brush === 'island') {
-      if (!row && reach > ISLAND_RADIUS) scenery.islands.push(stroke.points.map((p) => ({ x: p.x, y: p.y })));
+      if ((!row || closes(stroke.points)) && reach > ISLAND_RADIUS) scenery.islands.push(stroke.points.map((p) => ({ x: p.x, y: p.y })));
       else for (const p of places) scenery.islands.push(round(p, ISLAND_RADIUS));
     } else if (brush === 'pillar') {
       for (const p of places) scenery.columns.push({ ...p, radius: row ? 0.35 : clamp(reach, 0.35, 1), square: false, shattered: false });
@@ -114,6 +130,9 @@ export function sketchScenery(strokes: readonly SketchStroke[], size: SheetSize)
   if (scenery.islands.length > 0 && scenery.water.length > 0) scenery.water = subtractRings(scenery.water.map((pool) => pool.outline), scenery.islands).map((outline) => ({ outline }));
   return scenery;
 }
+
+/** What kind of shape a mark is: a long thin line, a drawn shape or a dot. */
+export const markShape = (points: readonly SheetPoint[]): MarkShape => placesOf(points, PIECE_STEP);
 
 /** Whether `p` lies inside the closed outline `ring`. */
 export function insideOutline(p: SheetPoint, ring: readonly SheetPoint[]): boolean {

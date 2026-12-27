@@ -4,7 +4,7 @@
  * drawn from these, so its edges lie exactly on cell lines.
  */
 
-import type { CellPoint } from '../../model';
+import type { CellPoint, DungeonTerrain } from '../../model';
 import type { Canvas2D, Vec } from '../geometry';
 
 interface Edge {
@@ -111,3 +111,8 @@ export function edgesFacing(cells: readonly CellPoint[], next: (c: CellPoint) =>
 }
 
 export type { Edge as CellEdge };
+
+/** A piece's outline: the shape it was drawn as by hand, else its cells'. */
+export function pieceRings(piece: Pick<DungeonTerrain, 'cells' | 'drawn'>): Vec[][] {
+  return piece.drawn ? piece.drawn.rings : cellRings(piece.cells);
+}

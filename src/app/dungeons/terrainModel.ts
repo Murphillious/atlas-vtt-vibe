@@ -116,6 +116,21 @@ export interface DungeonTerrain {
   spans?: number;
   /** The cells of a platform or ledge its steps go up from: the easy way up. */
   steps?: CellPoint[];
+  /** A piece drawn by hand (a battlemap sketch's): its shape, which the map draws in place of its cells' outline. */
+  drawn?: DrawnTerrain;
+}
+
+/**
+ * The shape of a piece drawn by hand, in cells, and what its kind does not say of it: whether it is
+ * dressed stone or earth and rock (a platform of slabs or a rise in the ground, a pit's faces), and
+ * what lies at a drop's bottom (a floor near below, one below, one far below in the dark, or nothing).
+ */
+export interface DrawnTerrain {
+  rings: CellPoint[][];
+  make: 'stone' | 'earth';
+  bottom?: 'pit' | 'floor' | 'deep' | 'void';
+  /** A flight of steps across the shape's box: the way it leads down, and what its treads are of. */
+  steps?: { down: CellDir; of: 'stone' | 'wood' | 'earth' };
 }
 
 /** The stages of a five-room dungeon, in the order a party meets them (Johnn Four's structure). */

@@ -1,6 +1,6 @@
 import type { CellDir, CellPoint, DungeonTerrain } from '../../model';
-import type { Vec } from '../geometry';
-import type { Hand } from '../art/hand';
+import { pointsBounds, signedArea2, type Vec } from '../geometry';
+import type { Hand, Material } from '../art/hand';
 import { polyPath, polysPath, rectPoly } from '../art/paths';
 import { cellRings, edgesFacing } from './cellRings';
 import { cellSet, onFloor } from './pieces';
@@ -14,6 +14,17 @@ import { cellSet, onFloor } from './pieces';
  */
 
 export function drawRaised(hand: Hand, piece: DungeonTerrain): void {
+  if (piece.drawn?.steps) {
+    const b = pointsBounds(piece.drawn.rings.flat());
+    const { down, of } = piece.drawn.steps;
+    // Treads of earth are cut rough and deep; dressed stone and boards are laid close
+    drawFlight(hand, { x: b.minX, y: b.minY, w: b.maxX - b.minX, h: b.maxY - b.minY }, down, 0.04, of === 'earth' ? 0.34 : 0.2, STEP_MATERIAL[of]);
+    return;
+  }
+  if (piece.drawn) {
+    drawRaisedShape(hand, piece.drawn.rings);
+    return;
+  }
   const height = Math.max(1, piece.traits.elevation ?? 1);
   const rings = cellRings(piece.cells);
   const own = cellSet(piece.cells);
@@ -27,6 +38,58 @@ export function drawRaised(hand: Hand, piece: DungeonTerrain): void {
   hand.line(slabs, 'fine');
   for (const ring of rings) hand.edges(ring, true);
   if (piece.steps && piece.facing) for (const c of piece.steps) drawStepCell(hand, c, piece.facing);
+}
+
+/**
+ * A platform drawn by hand: its shape paved with slabs on the map's squares, ticks hanging from
+ * all its sides. It stands one step above what it lies on, so one drawn on another reads as a tier.
+ */
+function drawRaisedShape(hand: Hand, rings: readonly Vec[][]): void {
+  const ticks: Vec[][] = [];
+  for (const ring of rings) {
+    const outwards = signedArea2(ring) > 0 ? 1 : -1;
+    ring.forEach((a, i) => {
+      const b = ring[(i + 1) % ring.length]!;
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (len === 0) return;
+      const out = { x: ((b.y - a.y) / len) * outwards, y: (-(b.x - a.x) / len) * outwards };
+      for (let u = SHAPE_TICKS.spacing / 2; u < len; u += SHAPE_TICKS.spacing) {
+        const p = { x: a.x + ((b.x - a.x) * u) / len, y: a.y + ((b.y - a.y) * u) / len };
+        ticks.push([{ x: p.x + out.x * 0.012, y: p.y + out.y * 0.012 }, { x: p.x + out.x * (0.012 + SHAPE_TICKS.length), y: p.y + out.y * (0.012 + SHAPE_TICKS.length) }]);
+      }
+    });
+  }
+  hand.line(ticks, 'outline');
+  hand.surface(polysPath(rings), 'raised');
+  hand.line(slabJoints(rings), 'fine');
+  for (const ring of rings) hand.edges(ring, true);
+}
+
+/** What the treads of drawn steps are painted as. */
+const STEP_MATERIAL = { stone: 'dressed', wood: 'wood', earth: 'rock' } as const;
+
+/** The ticks round a drawn platform: one step's, as `hachures` gives a height of 1. */
+const SHAPE_TICKS = { length: 0.14, spacing: 0.14 } as const;
+
+/** The map's grid lines where they cross a shape: the joints of the slabs it is paved with. */
+function slabJoints(rings: readonly Vec[][]): Vec[][] {
+  const b = pointsBounds(rings.flat());
+  const joints: Vec[][] = [];
+  const cut = (at: number, upright: boolean): void => {
+    const hits: number[] = [];
+    for (const ring of rings) {
+      ring.forEach((p, i) => {
+        const q = ring[(i + 1) % ring.length]!;
+        const [p0, p1, q0, q1] = upright ? [p.x, p.y, q.x, q.y] : [p.y, p.x, q.y, q.x];
+        if (p0 > at !== q0 > at) hits.push(p1 + ((at - p0) * (q1 - p1)) / (q0 - p0));
+      });
+    }
+    hits.sort((m, n) => m - n);
+    for (let k = 0; k + 1 < hits.length; k += 2) joints.push(upright ? [{ x: at, y: hits[k]! }, { x: at, y: hits[k + 1]! }] : [{ x: hits[k]!, y: at }, { x: hits[k + 1]!, y: at }]);
+  };
+  for (let x = Math.ceil(b.minX + 0.05); x < b.maxX - 0.05; x++) cut(x, true);
+  for (let y = Math.ceil(b.minY + 0.05); y < b.maxY - 0.05; y++) cut(y, false);
+  return joints;
 }
 
 /** Short ticks standing out from every open side of a raised floor, longer and closer the higher it stands; none where steps lead up. */
@@ -59,11 +122,11 @@ export function drawStepCell(hand: Hand, c: CellPoint, down: CellDir): void {
  * A flight of treads across a rectangle, descending towards `down`, `margin` in from its sides:
  * each tread lit along its nosing, its foot shaded by the tread above, darker the lower it lies.
  */
-export function drawFlight(hand: Hand, r: { x: number; y: number; w: number; h: number }, down: CellDir, margin = 0, tread = 0.2): void {
+export function drawFlight(hand: Hand, r: { x: number; y: number; w: number; h: number }, down: CellDir, margin = 0, tread = 0.2, material: Material = 'dressed'): void {
   const along = down.x !== 0 ? r.w : r.h;
   const n = Math.max(2, Math.round(along / tread));
   const poly = rectPoly(r);
-  hand.surface(polyPath(poly), 'dressed');
+  hand.surface(polyPath(poly), material);
   const t = (x: number, y: number): number => (down.x > 0 ? (x - r.x) / r.w : down.x < 0 ? (r.x + r.w - x) / r.w : down.y > 0 ? (y - r.y) / r.h : (r.y + r.h - y) / r.h);
   hand.tone(
     (x, y) => {

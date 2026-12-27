@@ -51,8 +51,8 @@ const GROUND: Partial<Record<TerrainKind, Draw>> = {
   aven: drawAven,
 };
 
-/** On a cave's floor a raised floor is a terrace in the rock, its edge drawn where it steps down; elsewhere a dressed platform. */
-const drawRaisedFloor: Draw = (hand, piece) => (onCaveFloor(hand.scene.env) ? drawCaveTerrace(hand, piece) : drawRaised(hand, piece));
+/** On a cave's floor a raised floor is a terrace in the rock, its edge drawn where it steps down; elsewhere a dressed platform. One drawn by hand says which it is. */
+const drawRaisedFloor: Draw = (hand, piece) => ((piece.drawn ? piece.drawn.make === 'earth' && !piece.drawn.steps : onCaveFloor(hand.scene.env)) ? drawCaveTerrace(hand, piece) : drawRaised(hand, piece));
 
 const RAISED: Partial<Record<TerrainKind, Draw>> = { platform: drawRaisedFloor, ledge: drawRaisedFloor };
 

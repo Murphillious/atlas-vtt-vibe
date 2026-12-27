@@ -287,6 +287,8 @@ export const CONVENTIONS = [
       'src/app/plugin/settingsMigration.ts',
       'src/app/online/gm/onlineData.ts',
       'src/app/loot/LootHistoryStore.ts',
+      // A kept battlemap's sketch, in the plugin's own folder: never a note.
+      'src/app/battlemapSketch/sketchRecord.ts',
       // Notes, each written on the user's own action: a statblock value they change, the body of a
       // template they edit, the links in files of assets they move or copy.
       'src/app/statblocks/notes/NoteFieldWriter.ts',

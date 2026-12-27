@@ -6,12 +6,12 @@ const MARK_PENS = ['wall', 'rock', 'opening', 'door'] as const satisfies readonl
 
 /** The page speaks English, as the rest of it does: it runs in a browser that has none of Atlas, its languages included. */
 const PEN_NAMES: Readonly<Record<(typeof MARK_PENS)[number], string>> = { wall: 'Walls', rock: 'Rocks', opening: 'Opening', door: 'Door' };
-const BRUSH_NAMES: Readonly<Record<SketchBrush, string>> = { foliage: 'Foliage', water: 'Water', pillar: 'Pillar', statue: 'Statue', fountain: 'Fountain', well: 'Well', campfire: 'Fire pit', stalagmites: 'Stalagmites', crystals: 'Crystals', mushrooms: 'Mushrooms', dais: 'Raised floor', pit: 'Pit', island: 'Island' };
+const BRUSH_NAMES: Readonly<Record<SketchBrush, string>> = { foliage: 'Foliage', water: 'Water', pillar: 'Pillar', statue: 'Statue', fountain: 'Fountain', well: 'Well', campfire: 'Fire pit', stalagmites: 'Stalagmites', crystals: 'Crystals', mushrooms: 'Mushrooms', dais: 'Raised ground', platform: 'Stone platform', island: 'Island', pit: 'Earthen pit', stonePit: 'Stone pit', darkPit: 'Dark pit', hole: 'Drop-off', stoneSteps: 'Stone steps', woodSteps: 'Wood steps', earthSteps: 'Earth steps' };
 const TOOL_NAMES: Readonly<Record<SketchTool, string>> = { free: 'Draw by hand', line: 'Straight line', square: 'Square', cells: 'Paint squares', eraser: 'Eraser' };
 
 /** The icons the GM's sketch bar shows for the same things. */
 const PEN_ICONS: Readonly<Record<(typeof MARK_PENS)[number], SketchIconName>> = { wall: 'brick-wall', rock: 'mountain', opening: 'door-open', door: 'door-closed' };
-const BRUSH_ICONS: Readonly<Record<SketchBrush, SketchIconName>> = { foliage: 'trees', water: 'waves-horizontal', pillar: 'cylinder', statue: 'landmark', fountain: 'droplets', well: 'circle-dot', campfire: 'flame', stalagmites: 'triangle', crystals: 'gem', mushrooms: 'sprout', dais: 'chevrons-up', pit: 'chevrons-down', island: 'tree-palm' };
+const BRUSH_ICONS: Readonly<Record<SketchBrush, SketchIconName>> = { foliage: 'trees', water: 'waves-horizontal', pillar: 'cylinder', statue: 'landmark', fountain: 'droplets', well: 'circle-dot', campfire: 'flame', stalagmites: 'triangle', crystals: 'gem', mushrooms: 'sprout', dais: 'chevrons-up', platform: 'layers', island: 'tree-palm', pit: 'chevrons-down', stonePit: 'square-arrow-down', darkPit: 'circle-arrow-down', hole: 'circle-dashed', stoneSteps: 'chart-no-axes-column-increasing', woodSteps: 'logs', earthSteps: 'signal' };
 const TOOL_ICONS: Readonly<Record<SketchTool, SketchIconName>> = { free: 'pencil', line: 'slash', square: 'square', cells: 'grid-2x2', eraser: 'eraser' };
 
 /** How long Discard waits for its second tap, which alone throws the sketch away. */
@@ -38,6 +38,8 @@ export function sketchControlsHtml(): string {
     tool('square'),
     tool('cells'),
     trayButton('undo', 'undo-2', 'Undo last line'),
+    trayButton('descend', 'arrow-up-down', 'Steps lead down', 'aria-pressed="false"'),
+    trayButton('turn', 'rotate-cw', 'Steps wider than long', 'aria-pressed="false"'),
     '<hr>',
     trayButton('grid:down', 'minus', 'Smaller squares'),
     trayButton('grid:up', 'plus', 'Larger squares'),
@@ -84,14 +86,14 @@ export const SKETCH_CONTROLS_CSS = `
  * The battlemap sketch's tools on the table's page: tells Atlas what was tapped (`tell`) and
  * returns what draws them as Atlas says the sketch stands. The tray holds the mark in hand or the
  * eraser, how a press draws, the last line's undo, the squares' size and the sketch's end; a tap on
- * the mark opens the palette of every mark. While the map made of the sketch is shown, only two
- * buttons stand: back to the sketch, and keep the map. Discard asks for a second tap, since a hand
+ * the mark opens the palette of every mark. While the map made of the sketch is shown it is drawn
+ * on with the same tools, and two more buttons stand: back to the sketch, and keep the map. Discard asks for a second tap, since a hand
  * that rests on the glass taps what lies under it.
  *
  * Self-contained: `tablePageHtml` writes this function's own text into the page, so it names
  * nothing outside itself but what it is handed and the browser.
  */
-export function tableSketchControls(tell: (note: object) => void): (note: { on?: boolean; grid?: number; pen?: string; brush?: string; tool?: string; busy?: boolean; preview?: boolean }) => void {
+export function tableSketchControls(tell: (note: object) => void): (note: { on?: boolean; grid?: number; pen?: string; brush?: string; tool?: string; descend?: boolean; across?: boolean; busy?: boolean; preview?: boolean; sheet?: boolean }) => void {
   const bar = document.querySelector<HTMLElement>('#sketch');
   const buttons = bar ? [...bar.querySelectorAll<HTMLButtonElement>('button')] : [];
   const sets = bar ? [...bar.querySelectorAll<HTMLElement>('.set')] : [];
@@ -132,8 +134,11 @@ export function tableSketchControls(tell: (note: object) => void): (note: { on?:
     if (note.on !== true || note.preview === true || note.busy === true) openMarks(false);
     erasing = note.tool === 'eraser';
     if (!erasing && note.tool !== undefined) shape = note.tool;
-    for (const set of sets) set.hidden = (set.dataset.set === 'kept') !== (note.preview === true);
-    if (squares) squares.textContent = `${note.grid ?? 1}″`;
+    for (const set of sets) set.hidden = set.dataset.set === 'kept' && note.preview !== true;
+    if (squares) {
+      squares.textContent = `${note.grid ?? 1}″`;
+      squares.hidden = note.preview === true;
+    }
     const held = note.pen === 'brush' ? `brush:${note.brush}` : `pen:${note.pen}`;
     for (const button of buttons) {
       const [act, value] = asked(button);
@@ -149,7 +154,15 @@ export function tableSketchControls(tell: (note: object) => void): (note: { on?:
       }
       else if (act === 'marks') button.setAttribute('aria-pressed', String(!erasing));
       else if (act === 'tool') button.setAttribute('aria-pressed', String(value === (value === 'eraser' ? note.tool : shape)));
+      else if (act === 'descend') button.setAttribute('aria-pressed', String(note.descend === true));
+      else if (act === 'turn') button.setAttribute('aria-pressed', String(note.across === true));
+      // The steps' switches are for the steps' brushes only
+      if (act === 'descend' || act === 'turn') button.hidden = !(note.pen === 'brush' && /Steps$/.test(note.brush ?? ''));
       else if (act === 'cancel' && note.on !== true) button.classList.remove('armed');
+      // On the map its squares are set and it is not thrown away by a tap; a kept map taken up again has no sketch to go back to
+      if (act === 'grid' || act === 'cancel') button.hidden = note.preview === true;
+      if (act === 'back') button.hidden = note.sheet === false;
+      if (act === 'done') button.setAttribute('aria-label', note.preview === true ? 'Draw the map anew' : 'Make map');
       if (act !== 'hide' && act !== 'show') button.disabled = note.busy === true;
     }
   };

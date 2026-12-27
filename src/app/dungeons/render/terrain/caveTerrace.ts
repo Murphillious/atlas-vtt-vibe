@@ -1,11 +1,11 @@
 import type { CellDir, DungeonTerrain } from '../../model';
 import { rngFrom } from '../../rng';
 import type { Hand } from '../art/hand';
-import type { Vec } from '../geometry';
+import { smoothClosedPoints, type Vec } from '../geometry';
 import { insetRuns } from '../shore';
 import { band, edgeLine, litLip, lowBand, ticks } from '../vertical/marks';
 import { drawRubble, insideOf, rubbleStone } from '../vertical/rubble';
-import { bowed, normalsOf, wobbled } from '../vertical/runs';
+import { bowed, normalsOf, resampled, wobbled } from '../vertical/runs';
 import { cellRings } from './cellRings';
 import { cellSet, clearOfCaveWall } from './pieces';
 import { raggedRing, type RaggedShape } from './scatterPatch';
@@ -22,9 +22,13 @@ import { raggedRing, type RaggedShape } from './scatterPatch';
 /** Held a little inside its cells, so the edge stays on them; softer than a crack, it is worn rock. */
 const TERRACE: RaggedShape = { sigma: 1.6, waves: 1.3, swell: 0.12, rag: 0.05, outwards: -0.1 };
 
+/** How far apart the points of a drawn terrace's edge lie, in cells. */
+const DRAWN_STEP = 0.08;
+
 /** The runs of an edge that look out over open floor of the room, away from the steps. */
 function openRuns(hand: Hand, piece: DungeonTerrain, ring: readonly Vec[], low: number): Vec[][] {
-  const own = cellSet(piece.cells);
+  // A shape drawn by hand lies where it was drawn, not on its cells: no cell of it is beyond its edge
+  const own = piece.drawn ? new Set<string>() : cellSet(piece.cells);
   const steps = cellSet(piece.steps ?? []);
   const facing = piece.facing;
   const normals = normalsOf(ring, true);
@@ -42,6 +46,8 @@ function openRuns(hand: Hand, piece: DungeonTerrain, ring: readonly Vec[], low: 
       run = [];
     }
   });
+  // An edge open all the way round is one closed run
+  if (run.length === ring.length) return [[...run, ring[0]!]];
   if (run.length > 2) {
     // A run round the start of the ring joins the first.
     if (runs.length && ring.indexOf(runs[0]![0]!) === 0) runs[0] = [...run, ...runs[0]!];
@@ -112,12 +118,13 @@ export function drawCaveTerrace(hand: Hand, piece: DungeonTerrain): void {
     ctx.closePath();
   }
   ctx.clip();
-  for (const cellRing of cellRings(piece.cells)) {
-    const ring = raggedRing(cellRing, seed, TERRACE);
+  // Drawn by hand: its own line, a step above what it lies on, so one drawn in another is the next contour of a rise
+  const drawn = piece.drawn?.rings.map(ring => resampled(smoothClosedPoints(ring, 3), DRAWN_STEP, true));
+  for (const ring of drawn ?? cellRings(piece.cells).map(cellRing => raggedRing(cellRing, seed, TERRACE))) {
     const low = -insideOf(ring);
-    for (const run of openRuns(hand, piece, ring, low)) terraceEdge(hand, run, low, 5 * steps, seed);
+    for (const run of openRuns(hand, piece, ring, low)) terraceEdge(hand, run, low, drawn ? 5 : 5 * steps, seed);
     // The upper tier of a ledge two steps high or more, inside it.
-    if (steps >= 2) for (const run of insetRuns(ring, 0.42)) terraceEdge(hand, run, low, 5 * (steps - 1), seed + 5, 0.7);
+    if (!drawn && steps >= 2) for (const run of insetRuns(ring, 0.42)) terraceEdge(hand, run, low, 5 * (steps - 1), seed + 5, 0.7);
   }
   if (piece.facing) for (const cell of piece.steps ?? []) treads(hand, cell, piece.facing, seed + 9);
   ctx.restore();

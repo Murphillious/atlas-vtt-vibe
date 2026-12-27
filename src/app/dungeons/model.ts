@@ -15,7 +15,7 @@ import type { RoomTypeId } from './themes/roomTypes';
 import type { ThemeChoice, ThemeId } from './themes/themeTypes';
 import type { DungeonTerrain, FiveRoomStage, TerrainDrop } from './terrainModel';
 
-export type { CoverLevel, DungeonTerrain, FiveRoomStage, HazardKind, TerrainDrop, TerrainKind, TerrainOpening, TerrainTraits } from './terrainModel';
+export type { CoverLevel, DrawnTerrain, DungeonTerrain, FiveRoomStage, HazardKind, TerrainDrop, TerrainKind, TerrainOpening, TerrainTraits } from './terrainModel';
 export { FIVE_ROOM_STAGES } from './terrainModel';
 export type { DungeonGrowth, GrowthKind } from './growthModel';
 export type { CaveAlwaysTrait, CaveCharacter, CaveFault, CaveFloor, CaveModel, CaveNeverTrait, CaveSizeTier, CaveVariant, CaveVerticalExits, CaveWay, NarrowWay, StairWay, VerticalKind, VerticalWay } from './caveModel';

@@ -1,6 +1,6 @@
 import { propLift, tracePropSilhouette } from '../propShapes';
 import type { RenderEnv } from '../renderEnv';
-import { cellRings } from '../terrain/cellRings';
+import { pieceRings } from '../terrain/cellRings';
 import { footprint, HEIGHT } from '../terrain/footprints';
 import { shownPieces } from '../terrain/pieces';
 import type { Stand } from './heights';
@@ -49,8 +49,10 @@ export function standsOf(env: RenderEnv): Stand[] {
     }
   }
   for (const piece of shownPieces(env)) {
+    // Drawn steps lie on the floor they climb from: no block's shadow
+    if (piece.drawn?.steps) continue;
     if (piece.kind === 'platform' || piece.kind === 'ledge') {
-      stands.push({ height: RAISED * (piece.traits.elevation ?? 1), path: polysPath(cellRings(piece.cells)) });
+      stands.push({ height: RAISED * (piece.traits.elevation ?? 1), path: polysPath(pieceRings(piece)) });
       continue;
     }
     const height = HEIGHT[piece.kind];

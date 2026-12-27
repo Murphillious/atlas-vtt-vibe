@@ -15,6 +15,11 @@ import { chiselled } from './stones';
  */
 
 export function drawPit(hand: Hand, piece: DungeonTerrain): void {
+  if (piece.drawn) {
+    // Drawn by hand: its own shape, dressed faces where it was built, and the bottom it was given
+    drawDrop(hand, piece.drawn.rings, piece.drawn.bottom ?? 'pit', piece.drawn.make === 'stone');
+    return;
+  }
   drawDrop(hand, cellRings(piece.cells).map(r => chiselled(r, piece.id * 11 + 1, 0.02)), 'pit');
 }
 

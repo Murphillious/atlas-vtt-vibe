@@ -15,7 +15,13 @@ export type SketchKind = 'fortress' | 'mansion' | 'cavern' | 'forest';
 export type SketchPen = 'wall' | 'rock' | 'brush' | 'opening' | 'door';
 
 /** What the brush pen sets down: trees and bushes, water, the pieces the dungeon generator draws, and the floor's heights (a raised dais, a pit or trench, dry land in water). */
-export const SKETCH_BRUSHES = ['foliage', 'water', 'pillar', 'statue', 'fountain', 'well', 'campfire', 'stalagmites', 'crystals', 'mushrooms', 'dais', 'pit', 'island'] as const;
+export const SKETCH_BRUSHES = ['foliage', 'water', 'pillar', 'statue', 'fountain', 'well', 'campfire', 'stalagmites', 'crystals', 'mushrooms', 'dais', 'platform', 'island', 'pit', 'stonePit', 'darkPit', 'hole', 'stoneSteps', 'woodSteps', 'earthSteps'] as const;
+
+/** The size of line that marks steps as turned across their mark. */
+export const TURNED_SIZE = 'l';
+
+/** The brushes that lay a flight of steps, which lead up the way they are drawn, or down with the steps switch. */
+export const isStepsBrush = (brush: SketchBrush): boolean => brush === 'stoneSteps' || brush === 'woodSteps' || brush === 'earthSteps';
 
 export type SketchBrush = (typeof SKETCH_BRUSHES)[number];
 
@@ -91,8 +97,15 @@ export const SKETCH_BRUSH_INKS: Readonly<Record<SketchBrush, string>> = {
   crystals: '#fa99cd',
   mushrooms: '#b5d33d',
   dais: '#e6c9a8',
-  pit: '#6b7280',
+  platform: '#cfd8dc',
   island: '#7fb069',
+  pit: '#6b7280',
+  stonePit: '#8d99ae',
+  darkPit: '#4a4e69',
+  hole: '#22223b',
+  stoneSteps: '#b08968',
+  woodSteps: '#9c6644',
+  earthSteps: '#7f5539',
 };
 
 /** The ink `pen` draws in, with `brush` in hand. */
@@ -120,6 +133,10 @@ export interface SketchStroke {
   brush?: SketchBrush;
   /** Painted by squares: it fills every square it passes, whatever its shape. */
   cells?: true;
+  /** Steps that lead down the way they were drawn. */
+  flip?: true;
+  /** Steps that run across the shorter side of their mark: a flight wider than it is long. */
+  turn?: true;
   points: readonly SheetPoint[];
 }
 

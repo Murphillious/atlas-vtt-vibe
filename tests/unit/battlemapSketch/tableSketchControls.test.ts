@@ -105,18 +105,50 @@ describe('the battlemap sketch\'s tray on the table\'s page', () => {
     expect(told).toEqual([{ t: 'sketch', do: 'cancel' }]);
   });
 
-  it('asks only to go back or to keep while the map of the sketch is shown', () => {
+  it('keeps the drawing tools while the map of the sketch is shown, with back and keep beside them and no discard or square size', () => {
     const told: object[] = [];
     const draw = tableSketchControls((note) => told.push(note));
-    draw({ on: true, pen: 'wall', brush: 'foliage', tool: 'free', busy: false, preview: false });
-    expect([part('[data-set="draw"]').hidden, part('[data-set="kept"]').hidden]).toEqual([false, true]);
+    draw({ on: true, pen: 'wall', brush: 'foliage', tool: 'free', busy: false, preview: false, sheet: true });
+    expect([part('[data-set="draw"]').hidden, part('[data-set="kept"]').hidden, button('cancel').hidden, button('done').getAttribute('aria-label')]).toEqual([false, true, false, 'Make map']);
     button('marks').click();
-    draw({ on: true, pen: 'wall', brush: 'foliage', tool: 'free', busy: false, preview: true });
-    expect([part('[data-set="draw"]').hidden, part('[data-set="kept"]').hidden, part('.marks').hidden]).toEqual([true, false, true]);
-    expect([button('back').closest('[data-set]'), button('keep').closest('[data-set]')]).toEqual([part('[data-set="kept"]'), part('[data-set="kept"]')]);
-    button('back').click();
-    button('keep').click();
-    expect(told).toEqual([{ t: 'sketch', do: 'back' }, { t: 'sketch', do: 'keep' }]);
+    draw({ on: true, pen: 'wall', brush: 'foliage', tool: 'free', busy: false, preview: true, sheet: true });
+    expect([part('[data-set="draw"]').hidden, part('[data-set="kept"]').hidden, part('.marks').hidden]).toEqual([false, false, true]);
+    expect([button('cancel').hidden, button('grid:up').hidden, button('grid:down').hidden, button('back').hidden]).toEqual([true, true, true, false]);
+    expect(button('done').getAttribute('aria-label')).toBe('Draw the map anew');
+    for (const asks of ['done', 'back', 'keep']) button(asks).click();
+    expect(told).toEqual([{ t: 'sketch', do: 'done' }, { t: 'sketch', do: 'back' }, { t: 'sketch', do: 'keep' }]);
+  });
+
+  it('offers no way back to a sketch for a kept map taken up again', () => {
+    const draw = tableSketchControls(() => undefined);
+    draw({ on: true, pen: 'brush', brush: 'foliage', tool: 'free', busy: false, preview: true, sheet: false });
+    expect([button('back').hidden, button('keep').hidden]).toEqual([true, false]);
+  });
+
+  it('asks to turn the steps round, and shows which way they lead', () => {
+    const told: object[] = [];
+    const draw = tableSketchControls((note) => told.push(note));
+    draw({ on: true, pen: 'brush', brush: 'stoneSteps', tool: 'square', descend: false });
+    expect(button('descend').getAttribute('aria-pressed')).toBe('false');
+    button('descend').click();
+    expect(told).toEqual([{ t: 'sketch', do: 'descend' }]);
+    draw({ on: true, pen: 'brush', brush: 'stoneSteps', tool: 'square', descend: true });
+    expect(button('descend').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('asks to turn the steps across their mark, and offers the steps\' switches with the steps\' brushes only', () => {
+    const told: object[] = [];
+    const draw = tableSketchControls((note) => told.push(note));
+    draw({ on: true, pen: 'brush', brush: 'woodSteps', tool: 'square', across: false });
+    expect([button('turn').hidden, button('descend').hidden, button('turn').getAttribute('aria-pressed')]).toEqual([false, false, 'false']);
+    button('turn').click();
+    expect(told).toEqual([{ t: 'sketch', do: 'turn' }]);
+    draw({ on: true, pen: 'brush', brush: 'woodSteps', tool: 'square', across: true });
+    expect(button('turn').getAttribute('aria-pressed')).toBe('true');
+    draw({ on: true, pen: 'brush', brush: 'foliage', tool: 'square', across: true });
+    expect([button('turn').hidden, button('descend').hidden]).toEqual([true, true]);
+    draw({ on: true, pen: 'wall', brush: 'woodSteps', tool: 'square' });
+    expect(button('turn').hidden).toBe(true);
   });
 
   it('takes no tap but the one that slides it away while the map is being made', () => {

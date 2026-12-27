@@ -1,8 +1,10 @@
 import type { CellPoint, DungeonColumn, DungeonProp, DungeonTree, DungeonWater, PropKind } from '../dungeons/model';
 import { hash2 } from '../dungeons/render/art/noise';
+import { subtractRings, unionRings } from '../dungeons/render/clipShapes';
 import { clamp } from '../utils/math';
 import type { SheetPoint, SketchBrush, SketchStroke } from './sketchInks';
-import type { SheetSize } from './sketchRaster';
+import { crossedSquares, type SheetSize } from './sketchRaster';
+import { squareRing } from './sketchSquares';
 
 /** A bush's crown, and the widest a tree's may be, in squares. */
 const BUSH_RADIUS = 0.5;
@@ -15,6 +17,8 @@ const PIECE_STEP = 1.5;
 /** The pool a dot of water is, and the points its round outline has. */
 const POOL_RADIUS = 0.75;
 const POOL_POINTS = 20;
+/** The dry land a dot of island is. */
+const ISLAND_RADIUS = 0.6;
 
 /** The generator's piece each brush sets down; the others are drawn otherwise (trees, pillars, water). */
 const PROP_OF: Partial<Record<SketchBrush, PropKind>> = {
@@ -33,6 +37,8 @@ export interface SketchScenery {
   props: Omit<DungeonProp, 'room'>[];
   columns: DungeonColumn[];
   water: DungeonWater[];
+  /** Dry land drawn in the water, each an outline: the water is already cut round them. */
+  islands: CellPoint[][];
 }
 
 /** A number from 0 to 1 that a place always gets, so the same sketch gives the same map. */
@@ -74,25 +80,38 @@ const round = (c: SheetPoint, radius: number): CellPoint[] => Array.from({ lengt
  * off the sheet is left out.
  */
 export function sketchScenery(strokes: readonly SketchStroke[], size: SheetSize): SketchScenery {
-  const scenery: SketchScenery = { trees: [], props: [], columns: [], water: [] };
+  const scenery: SketchScenery = { trees: [], props: [], columns: [], water: [], islands: [] };
   const onSheet = (p: SheetPoint): boolean => p.x >= 0 && p.y >= 0 && p.x <= size.columns && p.y <= size.rows;
   strokes.forEach((stroke, index) => {
     const brush = stroke.pen === 'brush' ? stroke.brush : undefined;
     if (!brush || stroke.points.length === 0) return;
     const prop = PROP_OF[brush];
-    const { row, at, reach } = placesOf(stroke.points, brush === 'foliage' ? BUSH_STEP : brush === 'water' ? POOL_RADIUS : PIECE_STEP);
+    if (stroke.cells && (brush === 'water' || brush === 'island')) {
+      // Painted by squares: the squares themselves, as one shape
+      const rings = unionRings(crossedSquares(stroke.points, size).map(squareRing));
+      if (brush === 'water') scenery.water.push(...rings.map((outline) => ({ outline })));
+      else scenery.islands.push(...rings);
+      return;
+    }
+    const spots = stroke.cells ? { row: true, at: crossedSquares(stroke.points, size).map((c) => ({ x: c.x + 0.5, y: c.y + 0.5 })), reach: 0.5 } : null;
+    const { row, at, reach } = spots ?? placesOf(stroke.points, brush === 'foliage' ? BUSH_STEP : brush === 'water' ? POOL_RADIUS : brush === 'island' ? ISLAND_RADIUS * 2 : PIECE_STEP);
     const places = at.filter(onSheet);
     if (brush === 'foliage') {
       for (const p of places) scenery.trees.push({ ...p, radius: row ? BUSH_RADIUS * (0.8 + 0.5 * chance(p.x, p.y, 1)) : clamp(reach, BUSH_RADIUS, MAX_RADIUS) });
     } else if (brush === 'water') {
       if (!row && reach > POOL_RADIUS) scenery.water.push({ outline: stroke.points.map((p) => ({ x: p.x, y: p.y })) });
       else for (const p of places) scenery.water.push({ outline: round(p, POOL_RADIUS) });
+    } else if (brush === 'island') {
+      if (!row && reach > ISLAND_RADIUS) scenery.islands.push(stroke.points.map((p) => ({ x: p.x, y: p.y })));
+      else for (const p of places) scenery.islands.push(round(p, ISLAND_RADIUS));
     } else if (brush === 'pillar') {
       for (const p of places) scenery.columns.push({ ...p, radius: row ? 0.35 : clamp(reach, 0.35, 1), square: false, shattered: false });
     } else if (prop) {
       for (const p of places) scenery.props.push({ kind: prop, ...p, rotation: chance(p.x, p.y, index) * Math.PI * 2, scale: row ? 1 : clamp(reach * 2, 1, 2.5) });
     }
   });
+  // Water less its islands, as clipping gives it back: an island wholly in a pool is a ring wound the other way, which the renderer's fill leaves dry.
+  if (scenery.islands.length > 0 && scenery.water.length > 0) scenery.water = subtractRings(scenery.water.map((pool) => pool.outline), scenery.islands).map((outline) => ({ outline }));
   return scenery;
 }
 

@@ -13,13 +13,12 @@ import { presentTab } from '../services/PlayerWindowPresenter';
 import { PlayerWindowService } from '../services/PlayerWindowService';
 import { showNotice } from '../ui/notice';
 import type { DungeonStyleId } from '../dungeons/styleCatalog';
-import { sketchCellPx, sketchInk, type SketchBrush, type SketchDisplay, type SketchKind, type SketchPen, type SketchSize, type SketchTool } from './sketchInks';
+import { SKETCH_GRID, sketchCellPx, sketchInk, steppedGrid, type SketchBrush, type SketchDisplay, type SketchKind, type SketchPen, type SketchTool } from './sketchInks';
 import { sketchPaper } from './sketchPaper';
 import { sketchStateOf } from './sketchState';
 import { drawnStrokes, viewOfScene, viewShowing } from './sketchView';
 
 /** The sheet a sketch starts on. */
-const START_SIZE: SketchSize = 'medium';
 const START_DISPLAY: SketchDisplay = '55';
 
 /** The collection a sketch's scenes go to: the one of the scene the GM is on, else the default one. */
@@ -30,13 +29,19 @@ function collectionFor(app: App, assetService: AssetService): string {
 }
 
 /** The Draw tool's mode each sketch tool is. */
-const DRAW_MODE = { free: 'pen', line: 'line', square: 'rectangle', eraser: 'eraser' } as const;
+const DRAW_MODE = { free: 'pen', line: 'line', square: 'rectangle', cells: 'pen', eraser: 'eraser' } as const;
+
+/**
+ * How a sketch tool's line looks. Paint by squares is a broad see-through line: that its ink is
+ * see-through is what says, on the sheet, that it fills squares (`drawnStrokes`).
+ */
+export const paintLook = (tool: SketchTool): { size: 'm' | 'xl'; seeThrough: boolean } => (tool === 'cells' ? { size: 'xl', seeThrough: true } : { size: 'm', seeThrough: false });
 
 /** The Draw tool as the sketch's: a plain line, straight line or square in the pen's ink, which players see, or its eraser taking whole lines. */
 export function takePen(app: App, scenePath: string, ink: string, tool: SketchTool = 'free'): void {
   const state = viewOfScene(app, scenePath)?.getStore().getState();
   if (!state) return;
-  state.setDrawTool({ mode: DRAW_MODE[tool], color: ink, size: 'm', players: true, layer: 'above', seeThrough: false, dash: null, ends: null, curved: false, fill: null, eraseWhole: true });
+  state.setDrawTool({ mode: DRAW_MODE[tool], color: ink, ...paintLook(tool), players: true, layer: 'above', dash: null, ends: null, curved: false, fill: null, eraseWhole: true });
   state.setActiveTool('draw');
 }
 
@@ -71,13 +76,13 @@ export async function startSketch(app: App): Promise<void> {
       collection,
       baseName: t('tableStream.sketch.sheetName'),
       maps: [{ image, name: (scene) => scene }],
-      content: (paths) => mapSceneFile(settings, sheetPath = paths[0]!, { grid: { size: sketchCellPx(START_SIZE, START_DISPLAY), offsetX: 0, offsetY: 0, visible: true }, walls: {}, lights: {}, lighting: { enabled: false, ambient: 1 } }),
+      content: (paths) => mapSceneFile(settings, sheetPath = paths[0]!, { grid: { size: sketchCellPx(START_DISPLAY, SKETCH_GRID.start), offsetX: 0, offsetY: 0, visible: true }, walls: {}, lights: {}, lighting: { enabled: false, ambient: 1 } }),
     });
     if (!written.ok) throw new Error(written.problem);
     app.workspace.trigger(REFRESH_ASSETS);
     if (!(await openCreatedScene(app, written.scenePath, written.name))) return;
     const before = viewOfScene(app, written.scenePath)?.getStore().getState();
-    sketches.set({ scenePath: written.scenePath, sheetPath, kind: 'cavern', look: 'print', size: START_SIZE, display: START_DISPLAY, pen: 'wall', brush: 'foliage', tool: 'free', busy: false, preview: null, before: before ? { drawTool: before.drawTool, tool: before.activeTool } : null });
+    sketches.set({ scenePath: written.scenePath, sheetPath, kind: 'cavern', look: 'print', display: START_DISPLAY, grid: SKETCH_GRID.start, pen: 'wall', brush: 'foliage', tool: 'free', busy: false, preview: null, before: before ? { drawTool: before.drawTool, tool: before.activeTool } : null });
     takePen(app, written.scenePath, sketchInk('wall', 'foliage'));
     await presentWhereShown(app, written.scenePath);
   } catch (error) {
@@ -95,28 +100,29 @@ export function setSketchLook(app: App, look: DungeonStyleId): void {
 }
 
 /**
- * Gives the sheet more or fewer squares. The lines stay where they are on it and are read by the
- * new squares, so a sketch can be made finer or coarser after it was drawn.
+ * Gives the sheet the squares of another display or square size. The lines stay where they are on
+ * it and are read by the new squares, so a sketch can be made finer or coarser after it was drawn.
  */
-export function setSketchSize(app: App, size: SketchSize): void {
+function setSketchSheet(app: App, display: SketchDisplay, grid: number): void {
   const sketches = sketchStateOf(app);
   const sketch = sketches.get();
-  if (!sketch || sketch.busy || sketch.preview || sketch.size === size) return;
+  if (!sketch || sketch.busy || sketch.preview || (sketch.display === display && sketch.grid === grid)) return;
   const state = viewShowing(app, sketch.scenePath)?.getStore().getState();
   if (!state?.grid) return;
-  state.setGrid({ ...state.grid, size: sketchCellPx(size, sketch.display) });
-  sketches.change({ size });
+  state.setGrid({ ...state.grid, size: sketchCellPx(display, grid) });
+  sketches.change({ display, grid });
 }
 
-/** Makes the map for another display: the large sheet's squares are an inch on it. */
+/** Makes the map for another display: the sheet fills it with squares of the size they have. */
 export function setSketchDisplay(app: App, display: SketchDisplay): void {
-  const sketches = sketchStateOf(app);
-  const sketch = sketches.get();
-  if (!sketch || sketch.busy || sketch.preview || sketch.display === display) return;
-  const state = viewShowing(app, sketch.scenePath)?.getStore().getState();
-  if (!state?.grid) return;
-  state.setGrid({ ...state.grid, size: sketchCellPx(sketch.size, display) });
-  sketches.change({ display });
+  const sketch = sketchStateOf(app).get();
+  if (sketch) setSketchSheet(app, display, sketch.grid);
+}
+
+/** Makes the squares a quarter inch larger (`by` 1) or smaller (-1) on the display. */
+export function stepSketchGrid(app: App, by: 1 | -1): void {
+  const sketch = sketchStateOf(app).get();
+  if (sketch) setSketchSheet(app, sketch.display, steppedGrid(sketch.grid, by));
 }
 
 /** Takes another pen, in the GM's Draw tool and for the table alike. */

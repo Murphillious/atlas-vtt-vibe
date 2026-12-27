@@ -1,41 +1,30 @@
 import React, { useId, useSyncExternalStore } from 'react';
-import { BrickWall, Check, CircleDot, Cylinder, DoorClosed, DoorOpen, Droplets, Eraser, Flame, Gem, Landmark, Mountain, Paintbrush, Pencil, PencilLine, Slash, Sprout, Square, Trees, Triangle, Undo2, Waves, X } from 'lucide-react';
+import { BrickWall, Check, ChevronsDown, ChevronsUp, CircleDot, Cylinder, DoorClosed, DoorOpen, Droplets, Eraser, Flame, Gem, Grid2x2, Landmark, Minus, Mountain, Paintbrush, Pencil, PencilLine, Plus, Slash, Sprout, Square, TreePalm, Trees, Triangle, Undo2, Waves, X } from 'lucide-react';
 import { finishSketch } from '../../../battlemapSketch/finishSketch';
-import { SKETCH_BRUSH_INKS, SKETCH_DISPLAYS, SKETCH_KINDS, SKETCH_SIZES, sketchInk, sketchSheet, type SketchDisplay, type SketchBrush, type SketchKind, type SketchPen, type SketchSize, type SketchTool } from '../../../battlemapSketch/sketchInks';
-import { cancelSketch, setSketchBrush, setSketchDisplay, setSketchKind, setSketchLook, setSketchPen, setSketchSize, setSketchTool, undoSketchStroke } from '../../../battlemapSketch/sketchSession';
+import { SKETCH_BRUSH_INKS, SKETCH_DISPLAYS, SKETCH_GRID, SKETCH_KINDS, sketchInk, sketchSheet, type SketchDisplay, type SketchBrush, type SketchKind, type SketchPen, type SketchTool } from '../../../battlemapSketch/sketchInks';
+import { cancelSketch, setSketchBrush, setSketchDisplay, setSketchKind, setSketchLook, setSketchPen, setSketchTool, stepSketchGrid, undoSketchStroke } from '../../../battlemapSketch/sketchSession';
 import { backToSketch, keepSketchMap } from '../../../battlemapSketch/sketchPreview';
 import { sketchStateOf } from '../../../battlemapSketch/sketchState';
-import { DUNGEON_STYLES, type DungeonStyleId } from '../../../dungeons/styleCatalog';
 import { t } from '../../../i18n';
 import { useAtlasUI } from '../../../react/root/AtlasUIContext';
 import { useAtlasStore } from '../../../react/ViewStoreContext';
 import { runInBackground } from '../../../utils/backgroundTask';
 import { Button } from '../primitives/button';
-import { SegmentedControl, type SegmentedOption } from '../primitives/SegmentedControl';
 import { Select, type SelectOption } from '../primitives/Select';
 import { ToolButton } from '../primitives/ToolButton';
 import { TooltipProvider } from '../primitives/tooltip';
+import { SketchStylePicker } from './SketchStylePicker';
 import './battlemap-sketch.scss';
 
 const KINDS: SelectOption<SketchKind>[] = SKETCH_KINDS.map((kind) => ({ value: kind, label: t(`dungeon.theme.${kind}`) }));
 
-const LOOKS: SelectOption<DungeonStyleId>[] = DUNGEON_STYLES.map(({ id }) => ({ value: id, label: t(`dungeon.style.${id}`) }));
-
-const DISPLAYS: readonly SegmentedOption<SketchDisplay>[] = SKETCH_DISPLAYS.map((display) => ({ value: display, label: t('tableStream.sketch.display.inches', { inches: display }) }));
-
-const SIZE_NAMES: Readonly<Record<SketchSize, string>> = {
-  small: t('tableStream.sketch.size.small'),
-  medium: t('tableStream.sketch.size.medium'),
-  large: t('tableStream.sketch.size.large'),
-};
-
-/** The sheet sizes as a display has them: the large one's squares are an inch on it, so it has fewer on a smaller display. */
-const sizesOn = (display: SketchDisplay): SegmentedOption<SketchSize>[] => SKETCH_SIZES.map((size) => ({ value: size, label: t('tableStream.sketch.size.squares', { ...sketchSheet(size, display) }), ariaLabel: SIZE_NAMES[size] }));
+const DISPLAYS: SelectOption<SketchDisplay>[] = SKETCH_DISPLAYS.map((display) => ({ value: display, label: t('tableStream.sketch.display.inches', { inches: display }) }));
 
 const TOOLS: readonly { tool: SketchTool; icon: typeof BrickWall; label: string }[] = [
   { tool: 'free', icon: Pencil, label: t('tableStream.sketch.tool.free') },
   { tool: 'line', icon: Slash, label: t('tableStream.sketch.tool.line') },
   { tool: 'square', icon: Square, label: t('tableStream.sketch.tool.square') },
+  { tool: 'cells', icon: Grid2x2, label: t('tableStream.sketch.tool.cells') },
   { tool: 'eraser', icon: Eraser, label: t('tableStream.sketch.tool.eraser') },
 ];
 
@@ -58,11 +47,14 @@ const BRUSHES: readonly { brush: SketchBrush; icon: typeof BrickWall; label: str
   { brush: 'stalagmites', icon: Triangle, label: t('tableStream.sketch.brush.stalagmites') },
   { brush: 'crystals', icon: Gem, label: t('tableStream.sketch.brush.crystals') },
   { brush: 'mushrooms', icon: Sprout, label: t('tableStream.sketch.brush.mushrooms') },
+  { brush: 'dais', icon: ChevronsUp, label: t('tableStream.sketch.brush.dais') },
+  { brush: 'pit', icon: ChevronsDown, label: t('tableStream.sketch.brush.pit') },
+  { brush: 'island', icon: TreePalm, label: t('tableStream.sketch.brush.island') },
 ];
 
 /**
  * The battlemap sketch's bar (GM only, below the scene tabs while a sketch runs and its sheet is
- * the scene shown): the map's theme and style, the display it is made for, how many squares the sheet has, how a press draws (or that it erases), the pen in hand (each with its ink under it), taking the
+ * the scene shown): the map's theme and style, the display it is made for and how large a square is on it, how a press draws (or that it erases), the pen in hand (each with its ink under it), taking the
  * last line back, and ending the sketch with or without a map. Once the map is made, the bar
  * stands on the map and on the sheet alike and asks one thing: keep the map, or go back to the sketch.
  */
@@ -70,6 +62,7 @@ export function BattlemapSketchBar(): React.ReactElement | null {
   const { app } = useAtlasUI();
   const kindLabel = useId();
   const lookLabel = useId();
+  const displayLabel = useId();
   const mapPath = useAtlasStore((state) => state.mapPath);
   const sketches = sketchStateOf(app);
   const sketch = useSyncExternalStore(sketches.subscribe, sketches.get);
@@ -91,6 +84,7 @@ export function BattlemapSketchBar(): React.ReactElement | null {
       </div>
     );
   }
+  const sheet = sketchSheet(sketch.display, sketch.grid);
   return (
     <TooltipProvider delayDuration={300}>
       <div className="atlas-battlemap-sketch" role="group" aria-label={t('tableStream.sketch.bar')}>
@@ -98,9 +92,13 @@ export function BattlemapSketchBar(): React.ReactElement | null {
           <span id={kindLabel} className="atlas-battlemap-sketch__hint">{t('tableStream.sketch.kind')}</span>
           <Select value={sketch.kind} options={KINDS} onChange={(kind) => setSketchKind(app, kind)} labelledBy={kindLabel} disabled={sketch.busy} />
           <span id={lookLabel} className="atlas-battlemap-sketch__hint">{t('tableStream.sketch.look')}</span>
-          <Select value={sketch.look} options={LOOKS} onChange={(look) => setSketchLook(app, look)} labelledBy={lookLabel} disabled={sketch.busy} />
-          <SegmentedControl value={sketch.display} options={DISPLAYS} onChange={(display) => setSketchDisplay(app, display)} ariaLabel={t('tableStream.sketch.display')} disabled={sketch.busy} pill />
-          <SegmentedControl value={sketch.size} options={sizesOn(sketch.display)} onChange={(size) => setSketchSize(app, size)} ariaLabel={t('tableStream.sketch.size')} disabled={sketch.busy} pill />
+          <SketchStylePicker app={app} value={sketch.look} onChange={(look) => setSketchLook(app, look)} labelledBy={lookLabel} disabled={sketch.busy} />
+          <span id={displayLabel} className="atlas-battlemap-sketch__hint">{t('tableStream.sketch.display')}</span>
+          <Select value={sketch.display} options={DISPLAYS} onChange={(display) => setSketchDisplay(app, display)} labelledBy={displayLabel} disabled={sketch.busy} />
+          <ToolButton icon={Minus} label={t('tableStream.sketch.grid.down')} isActive={false} disabled={sketch.busy || sketch.grid <= SKETCH_GRID.least} onClick={() => stepSketchGrid(app, -1)} tooltipSide="bottom" />
+          <span className="atlas-battlemap-sketch__hint" aria-live="polite">{t('tableStream.sketch.grid.now', { inches: sketch.grid, columns: sheet.columns, rows: Math.round(sheet.rows) })}</span>
+          <ToolButton icon={Plus} label={t('tableStream.sketch.grid.up')} isActive={false} disabled={sketch.busy || sketch.grid >= SKETCH_GRID.most} onClick={() => stepSketchGrid(app, 1)} tooltipSide="bottom" />
+          <span className="atlas-battlemap-sketch__rule" aria-hidden="true" />
           {TOOLS.map(({ tool, icon, label }) => (
             <ToolButton key={tool} icon={icon} label={label} isActive={sketch.tool === tool} disabled={sketch.busy} onClick={() => setSketchTool(app, tool)} tooltipSide="bottom" />
           ))}

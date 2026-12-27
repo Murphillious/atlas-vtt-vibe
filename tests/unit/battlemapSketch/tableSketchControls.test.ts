@@ -1,14 +1,22 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sketchControlsHtml, tableSketchControls } from '../../../src/app/tableStream/tableSketchControls';
+import { SKETCH_ICON_SHAPES } from '../../../src/app/tableStream/tableSketchIcons';
 
 const button = (asked: string): HTMLButtonElement => {
   const found = document.querySelector<HTMLButtonElement>(`[data-sketch="${asked}"]`);
   if (!found) throw new Error(`no button asks for ${asked}`);
   return found;
 };
+const part = (selector: string): HTMLElement => {
+  const found = document.querySelector<HTMLElement>(`#sketch ${selector}`);
+  if (!found) throw new Error(`the tray has no ${selector}`);
+  return found;
+};
+const pressed = (...asked: string[]): (string | null)[] => asked.map((each) => button(each).getAttribute('aria-pressed'));
 
-describe('the battlemap sketch\'s buttons on the table\'s page', () => {
+describe('the battlemap sketch\'s tray on the table\'s page', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     document.body.innerHTML = sketchControlsHtml();
@@ -17,40 +25,75 @@ describe('the battlemap sketch\'s buttons on the table\'s page', () => {
     vi.useRealTimers();
   });
 
-  it('show only while a sketch is drawn, with its room type and pen pressed', () => {
+  it('shows only while a sketch is drawn, with the mark in hand, the way to draw and the squares\' size', () => {
     const draw = tableSketchControls(() => undefined);
     const bar = document.querySelector<HTMLElement>('#sketch');
     expect(bar?.hidden).toBe(true);
-    draw({ on: true, kind: 'fortress', size: 'large', pen: 'rock', tool: 'square', busy: false });
+    draw({ on: true, grid: 1.25, pen: 'rock', brush: 'foliage', tool: 'square', busy: false });
     expect(bar?.hidden).toBe(false);
-    expect(button('kind:fortress').getAttribute('aria-pressed')).toBe('true');
-    expect(button('kind:cavern').getAttribute('aria-pressed')).toBe('false');
-    expect(['size:small', 'size:medium', 'size:large'].map((asked) => button(asked).getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
-    expect(button('pen:rock').getAttribute('aria-pressed')).toBe('true');
-    expect(['tool:free', 'tool:square'].map((asked) => button(asked).getAttribute('aria-pressed'))).toEqual(['false', 'true']);
-    expect(document.querySelector<HTMLElement>('#sketch .brushes')!.hidden).toBe(true);
-    draw({ on: true, kind: 'fortress', size: 'large', pen: 'brush', brush: 'water', tool: 'free', busy: false });
-    expect(document.querySelector<HTMLElement>('#sketch .brushes')!.hidden).toBe(false);
-    expect([button('pen:brush'), button('brush:water'), button('brush:foliage')].map((each) => each.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'false']);
-    draw({ on: true, kind: 'fortress', size: 'large', pen: 'rock', tool: 'eraser', busy: false });
-    expect([button('tool:eraser').getAttribute('aria-pressed'), button('pen:rock').getAttribute('aria-pressed')]).toEqual(['true', 'false']);
-    expect(button('pen:wall').getAttribute('aria-pressed')).toBe('false');
+    expect(pressed('marks', 'tool:eraser', 'tool:free', 'tool:square', 'pen:rock', 'pen:wall')).toEqual(['true', 'false', 'false', 'true', 'true', 'false']);
+    expect(part('output').textContent).toBe('1.25″');
     draw({ on: false });
     expect(bar?.hidden).toBe(true);
   });
 
-  it('tell Atlas what was tapped', () => {
-    const told: object[] = [];
-    tableSketchControls((note) => told.push(note));
-    button('kind:fortress').click();
-    button('size:small').click();
-    button('pen:door').click();
-    button('undo').click();
-    button('done').click();
-    expect(told).toEqual([{ t: 'sketch', do: 'kind', value: 'fortress' }, { t: 'sketch', do: 'size', value: 'small' }, { t: 'sketch', do: 'pen', value: 'door' }, { t: 'sketch', do: 'undo' }, { t: 'sketch', do: 'done' }]);
+  it('shows the mark in hand on the palette\'s opener: its icon and its ink', () => {
+    const draw = tableSketchControls(() => undefined);
+    draw({ on: true, pen: 'brush', brush: 'water', tool: 'free', busy: false });
+    expect(pressed('brush:water', 'brush:foliage', 'pen:wall')).toEqual(['true', 'false', 'false']);
+    expect(button('marks').querySelector('svg')?.innerHTML).toBe(button('brush:water').querySelector('svg')?.innerHTML);
+    expect(button('marks').querySelector('i')?.style.background).toBe(button('brush:water').querySelector('i')?.style.background);
+    draw({ on: true, pen: 'door', brush: 'water', tool: 'free', busy: false });
+    expect(button('marks').querySelector('svg')?.innerHTML).toBe(button('pen:door').querySelector('svg')?.innerHTML);
+    expect(pressed('brush:water', 'pen:door')).toEqual(['false', 'true']);
   });
 
-  it('discard only on a second tap that comes soon', () => {
+  it('opens the palette on a tap of the mark in hand, and closes it once a mark is picked', () => {
+    const told: object[] = [];
+    const draw = tableSketchControls((note) => told.push(note));
+    draw({ on: true, pen: 'wall', brush: 'foliage', tool: 'line', busy: false });
+    expect(part('.marks').hidden).toBe(true);
+    button('marks').click();
+    expect([part('.marks').hidden, button('marks').getAttribute('aria-expanded')]).toEqual([false, 'true']);
+    button('brush:statue').click();
+    expect(part('.marks').hidden).toBe(true);
+    button('marks').click();
+    button('pen:door').click();
+    expect(told).toEqual([{ t: 'sketch', do: 'brush', value: 'statue' }, { t: 'sketch', do: 'pen', value: 'door' }]);
+  });
+
+  it('keeps the way to draw while the eraser is in hand, and takes it up again with the mark', () => {
+    const told: object[] = [];
+    const draw = tableSketchControls((note) => told.push(note));
+    draw({ on: true, pen: 'wall', brush: 'foliage', tool: 'line', busy: false });
+    draw({ on: true, pen: 'wall', brush: 'foliage', tool: 'eraser', busy: false });
+    expect(pressed('marks', 'tool:eraser', 'tool:line', 'tool:free')).toEqual(['false', 'true', 'true', 'false']);
+    button('marks').click();
+    expect(told).toEqual([{ t: 'sketch', do: 'tool', value: 'line' }]);
+  });
+
+  it('tells Atlas what was tapped', () => {
+    const told: object[] = [];
+    tableSketchControls((note) => told.push(note));
+    for (const asked of ['tool:square', 'tool:eraser', 'grid:up', 'grid:down', 'undo', 'done']) button(asked).click();
+    expect(told).toEqual([{ t: 'sketch', do: 'tool', value: 'square' }, { t: 'sketch', do: 'tool', value: 'eraser' }, { t: 'sketch', do: 'grid', value: 'up' }, { t: 'sketch', do: 'grid', value: 'down' }, { t: 'sketch', do: 'undo' }, { t: 'sketch', do: 'done' }]);
+  });
+
+  it('slides away on a tap and comes back on the one button left, telling Atlas nothing; a new sketch starts with it out', () => {
+    const told: object[] = [];
+    const draw = tableSketchControls((note) => told.push(note));
+    draw({ on: true, pen: 'wall', brush: 'foliage', tool: 'free', busy: false });
+    button('hide').click();
+    expect(part('').classList.contains('away')).toBe(true);
+    button('show').click();
+    expect(part('').classList.contains('away')).toBe(false);
+    button('hide').click();
+    draw({ on: false });
+    expect(part('').classList.contains('away')).toBe(false);
+    expect(told).toEqual([]);
+  });
+
+  it('discards only on a second tap that comes soon', () => {
     const told: object[] = [];
     tableSketchControls((note) => told.push(note));
     button('cancel').click();
@@ -62,50 +105,38 @@ describe('the battlemap sketch\'s buttons on the table\'s page', () => {
     expect(told).toEqual([{ t: 'sketch', do: 'cancel' }]);
   });
 
-  it('ask only to go back or to keep while the map of the sketch is shown', () => {
+  it('asks only to go back or to keep while the map of the sketch is shown', () => {
     const told: object[] = [];
     const draw = tableSketchControls((note) => told.push(note));
-    draw({ on: true, kind: 'cavern', pen: 'wall', busy: false, preview: false });
-    expect(button('back').hidden).toBe(true);
-    expect(button('done').hidden).toBe(false);
-    draw({ on: true, kind: 'cavern', pen: 'wall', busy: false, preview: true });
-    expect(['back', 'keep'].map((asked) => button(asked).hidden)).toEqual([false, false]);
-    expect(['kind:cavern', 'size:large', 'tool:line', 'pen:wall', 'undo', 'cancel', 'done'].map((asked) => button(asked).hidden)).toEqual([true, true, true, true, true, true, true]);
+    draw({ on: true, pen: 'wall', brush: 'foliage', tool: 'free', busy: false, preview: false });
+    expect([part('[data-set="draw"]').hidden, part('[data-set="kept"]').hidden]).toEqual([false, true]);
+    button('marks').click();
+    draw({ on: true, pen: 'wall', brush: 'foliage', tool: 'free', busy: false, preview: true });
+    expect([part('[data-set="draw"]').hidden, part('[data-set="kept"]').hidden, part('.marks').hidden]).toEqual([true, false, true]);
+    expect([button('back').closest('[data-set]'), button('keep').closest('[data-set]')]).toEqual([part('[data-set="kept"]'), part('[data-set="kept"]')]);
     button('back').click();
     button('keep').click();
     expect(told).toEqual([{ t: 'sketch', do: 'back' }, { t: 'sketch', do: 'keep' }]);
   });
 
-  it('take no tap while the map is being made', () => {
+  it('takes no tap but the one that slides it away while the map is being made', () => {
     const draw = tableSketchControls(() => undefined);
-    draw({ on: true, kind: 'cavern', pen: 'wall', busy: true });
-    expect(button('done').disabled).toBe(true);
-    expect(button('undo').disabled).toBe(true);
+    draw({ on: true, pen: 'wall', brush: 'foliage', tool: 'free', busy: true });
+    expect([button('done').disabled, button('undo').disabled, button('marks').disabled, button('hide').disabled]).toEqual([true, true, true, false]);
+  });
+
+  it('leaves the theme, the style and the display to the GM', () => {
+    expect(document.querySelectorAll('[data-sketch^="kind"], [data-sketch^="look"], [data-sketch^="display"], [data-sketch^="size"]')).toHaveLength(0);
   });
 });
 
-describe('the themes, the styles and the display on the table page', () => {
-  it('open one list at a time on a tap, name what is picked, and name the sizes as the display has them', () => {
-    document.body.innerHTML = sketchControlsHtml();
-    const told: object[] = [];
-    const draw = tableSketchControls((note) => told.push(note));
-    const button = (asked: string): HTMLButtonElement => document.querySelector<HTMLButtonElement>(`[data-sketch="${asked}"]`)!;
-    const list = (which: string): HTMLElement => document.querySelector<HTMLElement>(`#sketch [data-list="${which}"]`)!;
-    draw({ on: true, kind: 'mansion', look: 'print', size: 'large', display: '55', pen: 'wall', tool: 'free', busy: false });
-    expect([list('kind').hidden, list('look').hidden, button('open:kind').textContent, button('open:look').textContent]).toEqual([true, true, 'Theme: Haunted Mansion', 'Style: Ink']);
-    expect([button('size:large').textContent, button('display:55').getAttribute('aria-pressed'), button('look:print').getAttribute('aria-pressed')]).toEqual(['48 × 27', 'true', 'true']);
-    button('open:kind').click();
-    expect([list('kind').hidden, list('look').hidden]).toEqual([false, true]);
-    button('open:look').click();
-    expect([list('kind').hidden, list('look').hidden]).toEqual([true, false]);
-    button('look:crayon').click();
-    expect(list('look').hidden).toBe(true);
-    button('open:kind').click();
-    button('kind:forest').click();
-    button('display:46').click();
-    expect(list('kind').hidden).toBe(true);
-    expect(told).toEqual([{ t: 'sketch', do: 'look', value: 'crayon' }, { t: 'sketch', do: 'kind', value: 'forest' }, { t: 'sketch', do: 'display', value: '46' }]);
-    draw({ on: true, kind: 'forest', look: 'crayon', size: 'large', display: '46', pen: 'wall', tool: 'free', busy: false });
-    expect([button('open:kind').textContent, button('open:look').textContent, button('size:large').textContent, button('size:medium').textContent]).toEqual(['Theme: Forest', 'Style: Crayon', '40 × 22.5', '32 × 18']);
+describe('the tray\'s icons', () => {
+  it('are the icon package\'s own shapes, which the GM\'s sketch bar shows', () => {
+    for (const [name, shape] of Object.entries(SKETCH_ICON_SHAPES)) {
+      const source = readFileSync(`node_modules/lucide-react/dist/esm/icons/${name}.mjs`, 'utf8');
+      const drawn = [...shape.matchAll(/ (?:d|points)="([^"]+)"/g)].map((found) => found[1]);
+      const packaged = [...source.matchAll(/(?:d|points): "([^"]+)"/g)].map((found) => found[1]);
+      expect(drawn, name).toEqual(packaged);
+    }
   });
 });

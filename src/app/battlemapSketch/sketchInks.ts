@@ -14,56 +14,60 @@ export type SketchKind = 'fortress' | 'mansion' | 'cavern' | 'forest';
 /** What a line means: a wall, a rock, what the brush in hand sets down, an open passage or a door. */
 export type SketchPen = 'wall' | 'rock' | 'brush' | 'opening' | 'door';
 
-/** What the brush pen sets down: trees and bushes, water, and the pieces the dungeon generator draws. */
-export const SKETCH_BRUSHES = ['foliage', 'water', 'pillar', 'statue', 'fountain', 'well', 'campfire', 'stalagmites', 'crystals', 'mushrooms'] as const;
+/** What the brush pen sets down: trees and bushes, water, the pieces the dungeon generator draws, and the floor's heights (a raised dais, a pit or trench, dry land in water). */
+export const SKETCH_BRUSHES = ['foliage', 'water', 'pillar', 'statue', 'fountain', 'well', 'campfire', 'stalagmites', 'crystals', 'mushrooms', 'dais', 'pit', 'island'] as const;
 
 export type SketchBrush = (typeof SKETCH_BRUSHES)[number];
 
-/** How a press draws: a line that follows the hand, a straight one, a square from corner to corner, or none (it takes the line under it away). */
-export type SketchTool = 'free' | 'line' | 'square' | 'eraser';
+/** How a press draws: a line that follows the hand, a straight one, a square from corner to corner, paint that fills every square it passes, or none (it takes the line under it away). */
+export type SketchTool = 'free' | 'line' | 'square' | 'cells' | 'eraser';
 
-export const SKETCH_TOOLS: readonly SketchTool[] = ['free', 'line', 'square', 'eraser'];
+export const SKETCH_TOOLS: readonly SketchTool[] = ['free', 'line', 'square', 'cells', 'eraser'];
 
 export const SKETCH_KINDS: readonly SketchKind[] = ['fortress', 'mansion', 'cavern', 'forest'];
 export const SKETCH_PENS: readonly SketchPen[] = ['wall', 'rock', 'brush', 'opening', 'door'];
 
-/** How many squares the sheet has: fewer and larger ones for a skirmish in one room, more and smaller ones for a wider place. */
-export type SketchSize = 'small' | 'medium' | 'large';
+/** The display the map is made for: a 16:9 one of this many inches across its diagonal, which the sheet fills. */
+export const SKETCH_DISPLAYS = ['32', '43', '50', '55', '65'] as const;
 
-export const SKETCH_SIZES: readonly SketchSize[] = ['small', 'medium', 'large'];
+export type SketchDisplay = (typeof SKETCH_DISPLAYS)[number];
 
-/** The display the map is made for: a 16:9 one of 46 or 55 inches, so its squares come out a known size on it. */
-export type SketchDisplay = '46' | '55';
-
-export const SKETCH_DISPLAYS: readonly SketchDisplay[] = ['46', '55'];
+/** How large a square is on the display, in inches: an inch for miniatures, and a quarter inch more or less at a step. */
+export const SKETCH_GRID = { start: 1, step: 0.25, least: 0.5, most: 3 } as const;
 
 /** How wide a 16:9 display's picture is, in inches. */
 const displayWidth = (display: SketchDisplay): number => (Number(display) * 16) / Math.hypot(16, 9);
 
-/** A sheet in squares; its rows need not be whole (a 46 inch display is 22½ inches high). */
+/** A sheet in squares; its rows need not be whole (a 43 inch display is not a whole number of inches high). */
 export interface SketchSheet {
   readonly columns: number;
   readonly rows: number;
 }
 
 /**
- * The sheet of a size on a display, in squares, always 16:9 as a widescreen display shows it whole.
- * The large sheet's squares are one inch on the display, for miniatures: 48 across 55 inches, 40
- * across 46. The others are the same on either.
+ * The sheet that fills a display with squares of `grid` inches, always 16:9 as a widescreen display
+ * shows it whole: 48 × 27 squares of an inch on 55 inches. Its columns are whole, so a square is
+ * the asked size as near as that comes: within a hundredth of an inch at 48 columns.
  */
-export function sketchSheet(size: SketchSize, display: SketchDisplay): SketchSheet {
-  const columns = size === 'small' ? 16 : size === 'medium' ? 32 : display === '46' ? 40 : 48;
+export function sketchSheet(display: SketchDisplay, grid: number): SketchSheet {
+  const columns = Math.max(1, Math.round(displayWidth(display) / grid));
   return { columns, rows: (columns * 9) / 16 };
 }
 
-/** How large a square of the sheet is on the display, in inches. */
-export const sketchSquareInches = (size: SketchSize, display: SketchDisplay): number => displayWidth(display) / sketchSheet(size, display).columns;
+/** The square size a step up (`by` 1) or down (-1) from `grid`, within what a sheet can have. */
+export const steppedGrid = (grid: number, by: 1 | -1): number => Math.min(SKETCH_GRID.most, Math.max(SKETCH_GRID.least, Math.round(grid / SKETCH_GRID.step + by) * SKETCH_GRID.step));
 
-/** The sheet's picture in pixels, whatever its size: every size's squares are whole pixels of it, so a line keeps its place when the size changes. */
+/** The sheet's picture in pixels, whatever its squares: a line keeps its place on it when they change. */
 export const SKETCH_SHEET_PX = { width: 3360, height: 1890 } as const;
 
 /** Pixels a square of the sheet has. */
-export const sketchCellPx = (size: SketchSize, display: SketchDisplay): number => SKETCH_SHEET_PX.width / sketchSheet(size, display).columns;
+export const sketchCellPx = (display: SketchDisplay, grid: number): number => SKETCH_SHEET_PX.width / sketchSheet(display, grid).columns;
+
+/** The widest a finished map is drawn, in pixels, and the fewest a square of it has: a sheet of many squares gets smaller ones, so its picture stays one a GPU holds. */
+const MAP_PX = { widest: 7200, least: 64, most: 150 } as const;
+
+/** Pixels a square of the finished map has. */
+export const sketchMapCellPx = (sheet: SketchSheet): number => Math.min(MAP_PX.most, Math.max(MAP_PX.least, Math.floor(MAP_PX.widest / sheet.columns)));
 
 /** Each pen's ink: ones the table's pencil has, so a board needs no new colours. */
 export const SKETCH_INKS: Readonly<Record<SketchPen, string>> = {
@@ -86,6 +90,9 @@ export const SKETCH_BRUSH_INKS: Readonly<Record<SketchBrush, string>> = {
   stalagmites: '#c69c6d',
   crystals: '#fa99cd',
   mushrooms: '#b5d33d',
+  dais: '#e6c9a8',
+  pit: '#6b7280',
+  island: '#7fb069',
 };
 
 /** The ink `pen` draws in, with `brush` in hand. */
@@ -111,12 +118,11 @@ export interface SketchStroke {
   pen: SketchPen;
   /** The brush pen's brush. */
   brush?: SketchBrush;
+  /** Painted by squares: it fills every square it passes, whatever its shape. */
+  cells?: true;
   points: readonly SheetPoint[];
 }
 
-export const isSketchSize = (value: unknown): value is SketchSize => value === 'small' || value === 'medium' || value === 'large';
-export const isSketchTool = (value: unknown): value is SketchTool => value === 'free' || value === 'line' || value === 'square' || value === 'eraser';
-export const isSketchKind = (value: unknown): value is SketchKind => SKETCH_KINDS.some((kind) => kind === value);
-export const isSketchDisplay = (value: unknown): value is SketchDisplay => value === '46' || value === '55';
+export const isSketchTool = (value: unknown): value is SketchTool => value === 'free' || value === 'line' || value === 'square' || value === 'cells' || value === 'eraser';
 export const isSketchPen = (value: unknown): value is SketchPen => value === 'wall' || value === 'rock' || value === 'brush' || value === 'opening' || value === 'door';
 export const isSketchBrush = (value: unknown): value is SketchBrush => SKETCH_BRUSHES.some((brush) => brush === value);

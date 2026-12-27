@@ -1,5 +1,4 @@
-import { isSketchBrush, isSketchDisplay, isSketchKind, isSketchPen, isSketchSize, isSketchTool, type SketchBrush, type SketchDisplay, type SketchKind, type SketchPen, type SketchSize, type SketchTool } from '../battlemapSketch/sketchInks';
-import { isDungeonStyleId, type DungeonStyleId } from '../dungeons/styleCatalog';
+import { isSketchBrush, isSketchPen, isSketchTool, type SketchBrush, type SketchPen, type SketchTool } from '../battlemapSketch/sketchInks';
 
 /**
  * What the table stream and its page say to each other. The players' picture travels as two
@@ -65,15 +64,11 @@ export interface PencilState {
   readonly inks: readonly string[];
 }
 
-/** A battlemap sketch as the board's page shows it: whether one is drawn on the picture, what it becomes, how many squares its sheet has, the pen in hand, whether the map is being made of it, and whether that map is shown to be kept or taken back. */
+/** A battlemap sketch as the board's page shows it: whether one is drawn on the picture, how large its squares are, the pen in hand, whether the map is being made of it, and whether that map is shown to be kept or taken back. What the map becomes is the GM's to pick, and no matter of the page's. */
 export interface SketchBoard {
   readonly on: boolean;
-  readonly kind: SketchKind;
-  /** The look the map is drawn in. */
-  readonly look: DungeonStyleId;
-  readonly size: SketchSize;
-  /** The display the map is made for. */
-  readonly display: SketchDisplay;
+  /** How large a square is on the display, in inches. */
+  readonly grid: number;
   readonly pen: SketchPen;
   /** What the brush pen sets down. */
   readonly brush: SketchBrush;
@@ -85,10 +80,7 @@ export interface SketchBoard {
 
 /** What a button of the sketch on the page asks for. */
 export type SketchAct =
-  | { readonly do: 'kind'; readonly value: SketchKind }
-  | { readonly do: 'look'; readonly value: DungeonStyleId }
-  | { readonly do: 'size'; readonly value: SketchSize }
-  | { readonly do: 'display'; readonly value: SketchDisplay }
+  | { readonly do: 'grid'; readonly value: 'up' | 'down' }
   | { readonly do: 'pen'; readonly value: SketchPen }
   | { readonly do: 'brush'; readonly value: SketchBrush }
   | { readonly do: 'tool'; readonly value: SketchTool }
@@ -181,10 +173,7 @@ export function parsePageNote(text: string): PageNote | null {
 function sketchNote(value: object): PageNote | null {
   const act: unknown = 'do' in value ? value.do : undefined;
   const picked: unknown = 'value' in value ? value.value : undefined;
-  if (act === 'kind') return isSketchKind(picked) ? { t: 'sketch', do: act, value: picked } : null;
-  if (act === 'look') return isDungeonStyleId(picked) ? { t: 'sketch', do: act, value: picked } : null;
-  if (act === 'display') return isSketchDisplay(picked) ? { t: 'sketch', do: act, value: picked } : null;
-  if (act === 'size') return isSketchSize(picked) ? { t: 'sketch', do: act, value: picked } : null;
+  if (act === 'grid') return picked === 'up' || picked === 'down' ? { t: 'sketch', do: act, value: picked } : null;
   if (act === 'tool') return isSketchTool(picked) ? { t: 'sketch', do: act, value: picked } : null;
   if (act === 'brush') return isSketchBrush(picked) ? { t: 'sketch', do: act, value: picked } : null;
   if (act === 'pen') return isSketchPen(picked) ? { t: 'sketch', do: act, value: picked } : null;

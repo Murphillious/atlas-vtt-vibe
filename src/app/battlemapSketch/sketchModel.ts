@@ -4,6 +4,7 @@ import { fnv1a32 } from '../utils/hashing';
 import type { SheetPoint, SketchKind, SketchStroke } from './sketchInks';
 import { insideOutline, sketchScenery } from './sketchBrushes';
 import { sketchFloor, type SheetSize, type SketchFloor } from './sketchRaster';
+import { sketchTerrain } from './sketchTerrain';
 
 /**
  * A sketch as a dungeon of one floor, which the dungeon generator's renderer and scene writer take
@@ -121,7 +122,7 @@ function doorsOf(strokes: readonly SketchStroke[], floor: SketchFloor): { doors:
 
 /** A number that names a sketch: the same lines give the same map, wobbles included. */
 function seedOf(strokes: readonly SketchStroke[]): number {
-  return fnv1a32(strokes.map((stroke) => `${stroke.pen}${stroke.brush ?? ''}:${stroke.points.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ')}`).join('|'));
+  return fnv1a32(strokes.map((stroke) => `${stroke.pen}${stroke.brush ?? ''}${stroke.cells ? '#' : ''}:${stroke.points.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ')}`).join('|'));
 }
 
 /**
@@ -164,12 +165,15 @@ export function sketchModel(strokes: readonly SketchStroke[], kind: SketchKind, 
     const home = room(Math.floor(piece.x), Math.floor(piece.y));
     if (home !== null) props.push({ ...piece, room: home });
   }
+  // A ring wound the other way is an island's shore: a point is in the water inside an odd number of rings
+  const wet = (p: SheetPoint): boolean => scenery.water.filter((pool) => insideOutline(p, pool.outline)).length % 2 === 1;
   const plan: DungeonFloor = {
     rooms, doors, props,
     trees: scenery.trees,
     columns: scenery.columns.filter((column) => room(Math.floor(column.x), Math.floor(column.y)) !== null),
     rubble: [], cracks: [], water: scenery.water,
-    waterCells: rooms.flatMap((each) => each.cells ?? []).filter((cell) => scenery.water.some((pool) => insideOutline({ x: cell.x + 0.5, y: cell.y + 0.5 }, pool.outline))), stairs: [], terrain: [], growth: [],
+    waterCells: rooms.flatMap((each) => each.cells ?? []).filter((cell) => wet({ x: cell.x + 0.5, y: cell.y + 0.5 })), stairs: [],
+    terrain: sketchTerrain(strokes, size, room), growth: [],
     ...((kind === 'cavern' || kind === 'forest') && { cave: { lane: [], heights: rooms.map(() => 0), faults: [], basins: [], streams: [], dams: [] } }),
     ...(kind === 'forest' && { forest: true as const }),
     ...(house && { walls: 'edges' as const }),

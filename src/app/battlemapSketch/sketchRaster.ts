@@ -144,8 +144,8 @@ function boxOf(points: readonly SheetPoint[]): { minX: number; minY: number; max
   return { minX, minY, maxX, maxY };
 }
 
-/** The squares a rock line covers at least half of. */
-function coveredSquares(ring: readonly SheetPoint[], size: SheetSize): SheetPoint[] {
+/** The squares a drawn shape covers at least half of. */
+export function coveredSquares(ring: readonly SheetPoint[], size: SheetSize): SheetPoint[] {
   const box = boxOf(ring);
   const covered: SheetPoint[] = [];
   for (let y = Math.max(0, Math.floor(box.minY)); y <= Math.min(size.rows - 1, Math.floor(box.maxY)); y++) {
@@ -158,9 +158,27 @@ function coveredSquares(ring: readonly SheetPoint[], size: SheetSize): SheetPoin
   return covered;
 }
 
+/** How far apart a line is read for the squares it passes, in squares. */
+const READ_STEP = 0.1;
+
+/** The squares of the sheet a line passes through, in the order it reaches them. */
+export function crossedSquares(points: readonly SheetPoint[], size: SheetSize): SheetPoint[] {
+  const crossed = new Map<string, SheetPoint>();
+  const add = (p: SheetPoint): void => {
+    const cell = { x: Math.floor(p.x), y: Math.floor(p.y) };
+    if (cell.x >= 0 && cell.y >= 0 && cell.x < size.columns && cell.y < size.rows) crossed.set(`${cell.x},${cell.y}`, cell);
+  };
+  points.forEach((b, index) => {
+    const a = points[index - 1] ?? b;
+    const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / READ_STEP));
+    for (let k = 0; k <= steps; k++) add({ x: a.x + ((b.x - a.x) * k) / steps, y: a.y + ((b.y - a.y) * k) / steps });
+  });
+  return [...crossed.values()];
+}
+
 /** The floor the sketch's wall and rock lines leave on a sheet of `size` squares. */
 export function sketchFloor(strokes: readonly SketchStroke[], size: SheetSize): SketchFloor {
-  const walls = strokes.filter((stroke) => stroke.pen === 'wall').map((stroke) => samples(stroke.points));
+  const walls = strokes.filter((stroke) => stroke.pen === 'wall' && !stroke.cells).map((stroke) => samples(stroke.points));
   const lines = new Flags(size.columns * FINE, size.rows * FINE);
   for (const line of walls) for (const { at } of line) lines.set(Math.floor(at.x * FINE), Math.floor(at.y * FINE));
   const closed = lines.grown(1);
@@ -179,6 +197,12 @@ export function sketchFloor(strokes: readonly SketchStroke[], size: SheetSize): 
       for (let fy = 0; fy < FINE; fy++) for (let fx = 0; fx < FINE; fx++) if (inside.has(x * FINE + fx, y * FINE + fy)) count += 1;
       if (count >= HALF) floor.set(x, y);
     }
+  }
+
+  // Floor painted by squares, the sheet's outermost left rock as above
+  for (const stroke of strokes) {
+    if (stroke.pen !== 'wall' || !stroke.cells) continue;
+    for (const c of crossedSquares(stroke.points, size)) if (c.x >= 1 && c.y >= 1 && c.x < size.columns - 1 && c.y < size.rows - 1) floor.set(c.x, c.y);
   }
 
   // Walls inside the floor: lines farther from the outside than the outline is
@@ -212,7 +236,7 @@ export function sketchFloor(strokes: readonly SketchStroke[], size: SheetSize): 
   const boulders: SketchBoulder[] = [];
   for (const stroke of strokes) {
     if (stroke.pen !== 'rock' || stroke.points.length === 0) continue;
-    const covered = stroke.points.length >= 3 ? coveredSquares(stroke.points, size).filter((c) => floor.has(c.x, c.y)) : [];
+    const covered = (stroke.cells ? crossedSquares(stroke.points, size) : stroke.points.length >= 3 ? coveredSquares(stroke.points, size) : []).filter((c) => floor.has(c.x, c.y));
     if (covered.length > 0) {
       for (const c of covered) rock.set(c.x, c.y);
       continue;

@@ -148,26 +148,21 @@ describe('the pencil a table page taps', () => {
 
 describe('the battlemap sketch a table page steers', () => {
   it('is read as a room type, a pen, or one of its three buttons, and nothing else', () => {
-    expect(parsePageNote('{"t":"sketch","do":"kind","value":"fortress"}')).toEqual({ t: 'sketch', do: 'kind', value: 'fortress' });
-    expect(parsePageNote('{"t":"sketch","do":"size","value":"large"}')).toEqual({ t: 'sketch', do: 'size', value: 'large' });
-    expect(parsePageNote('{"t":"sketch","do":"size","value":"huge"}')).toBeNull();
+    expect(parsePageNote('{"t":"sketch","do":"grid","value":"up"}')).toEqual({ t: 'sketch', do: 'grid', value: 'up' });
+    expect(parsePageNote('{"t":"sketch","do":"grid","value":"down"}')).toEqual({ t: 'sketch', do: 'grid', value: 'down' });
+    expect(parsePageNote('{"t":"sketch","do":"grid","value":"2"}')).toBeNull();
     expect(parsePageNote('{"t":"sketch","do":"tool","value":"eraser"}')).toEqual({ t: 'sketch', do: 'tool', value: 'eraser' });
     expect(parsePageNote('{"t":"sketch","do":"tool","value":"wall"}')).toBeNull();
     expect(parsePageNote('{"t":"sketch","do":"pen","value":"door"}')).toEqual({ t: 'sketch', do: 'pen', value: 'door' });
     expect(parsePageNote('{"t":"sketch","do":"brush","value":"water"}')).toEqual({ t: 'sketch', do: 'brush', value: 'water' });
     expect(parsePageNote('{"t":"sketch","do":"brush","value":"wall"}')).toBeNull();
-    expect(parsePageNote('{"t":"sketch","do":"kind","value":"forest"}')).toEqual({ t: 'sketch', do: 'kind', value: 'forest' });
-    expect(parsePageNote('{"t":"sketch","do":"display","value":"46"}')).toEqual({ t: 'sketch', do: 'display', value: '46' });
-    expect(parsePageNote('{"t":"sketch","do":"display","value":"50"}')).toBeNull();
-    expect(parsePageNote('{"t":"sketch","do":"look","value":"crayon"}')).toEqual({ t: 'sketch', do: 'look', value: 'crayon' });
-    expect(parsePageNote('{"t":"sketch","do":"look","value":"oil"}')).toBeNull();
     for (const act of ['undo', 'done', 'cancel', 'back', 'keep']) expect(parsePageNote(JSON.stringify({ t: 'sketch', do: act, value: 'x' }))).toEqual({ t: 'sketch', do: act });
-    for (const text of ['{"t":"sketch"}', '{"t":"sketch","do":"kind","value":"tower"}', '{"t":"sketch","do":"pen"}', '{"t":"sketch","do":"pen","value":"cave"}', '{"t":"sketch","do":"erase"}']) expect(parsePageNote(text)).toBeNull();
+    for (const text of ['{"t":"sketch"}', '{"t":"sketch","do":"kind","value":"fortress"}', '{"t":"sketch","do":"look","value":"crayon"}', '{"t":"sketch","do":"display","value":"55"}', '{"t":"sketch","do":"size","value":"large"}', '{"t":"sketch","do":"pen"}', '{"t":"sketch","do":"pen","value":"cave"}', '{"t":"sketch","do":"erase"}']) expect(parsePageNote(text)).toBeNull();
   });
 
   it('has its buttons on the page, each naming what it asks for', () => {
     const html = tablePageHtml();
-    for (const asked of ['kind:cavern', 'kind:fortress', 'kind:mansion', 'kind:forest', 'open:kind', 'open:look', 'look:print', 'look:crayon', 'look:drafting', 'display:46', 'display:55', 'size:small', 'size:medium', 'size:large', 'tool:free', 'tool:line', 'tool:square', 'tool:eraser', 'pen:wall', 'pen:rock', 'pen:brush', 'brush:foliage', 'brush:water', 'brush:mushrooms', 'pen:opening', 'pen:door', 'undo', 'cancel', 'done']) expect(html).toContain(`data-sketch="${asked}"`);
+    for (const asked of ['hide', 'show', 'marks', 'grid:up', 'grid:down', 'tool:free', 'tool:line', 'tool:square', 'tool:eraser', 'pen:wall', 'pen:rock', 'brush:foliage', 'brush:water', 'brush:mushrooms', 'pen:opening', 'pen:door', 'undo', 'cancel', 'done']) expect(html).toContain(`data-sketch="${asked}"`);
     expect(html).toContain('tableSketchControls:');
   });
 });

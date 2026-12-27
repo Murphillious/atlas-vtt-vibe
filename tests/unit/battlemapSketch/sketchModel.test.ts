@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sketchSheet, SKETCH_KINDS, SKETCH_DISPLAYS, sketchSquareInches, type SketchKind, SKETCH_SHEET_PX, SKETCH_SIZES, sketchCellPx, markOfInk, SKETCH_INKS, type SheetPoint, type SketchStroke, SKETCH_BRUSHES, SKETCH_BRUSH_INKS, type SketchBrush } from '../../../src/app/battlemapSketch/sketchInks';
+import { sketchSheet, SKETCH_KINDS, SKETCH_DISPLAYS, SKETCH_GRID, sketchMapCellPx, steppedGrid, type SketchKind, SKETCH_SHEET_PX, sketchCellPx, markOfInk, SKETCH_INKS, type SheetPoint, type SketchStroke, SKETCH_BRUSHES, SKETCH_BRUSH_INKS, type SketchBrush } from '../../../src/app/battlemapSketch/sketchInks';
 import { lineNear } from '../../../src/app/battlemapSketch/sketchErase';
 import { sketchScenery } from '../../../src/app/battlemapSketch/sketchBrushes';
 import { sketchModel } from '../../../src/app/battlemapSketch/sketchModel';
@@ -12,7 +12,7 @@ import { DEFAULT_VIEW } from '../../../src/app/dungeons/style';
 import { dungeonStyle } from '../../../src/app/dungeons/styleCatalog';
 import { emptyModel } from '../../fixtures/dungeonModelBuilder';
 
-const SIZE = sketchSheet('medium', '55');
+const SIZE = sketchSheet('55', 1.5);
 const INK = dungeonStyle('print');
 
 /** A rectangle's outline as one closed line, wobbling a little as a hand does. */
@@ -200,22 +200,43 @@ describe('the inks', () => {
   });
 });
 
-describe('the sheet\'s sizes', () => {
-  it('are all 16:9, with squares of whole pixels that fill the one picture', () => {
-    for (const size of SKETCH_SIZES) {
-      const { columns, rows } = sketchSheet(size, '55');
-      expect(columns * 9).toBe(rows * 16);
-      expect(Number.isInteger(sketchCellPx(size, '55'))).toBe(true);
-      expect([columns * sketchCellPx(size, '55'), rows * sketchCellPx(size, '55')]).toEqual([SKETCH_SHEET_PX.width, SKETCH_SHEET_PX.height]);
+describe('the sheet\'s squares', () => {
+  it('fill the display at the asked size: 48 × 27 of an inch on 55 inches, always 16:9 on the one picture', () => {
+    expect(SIZE).toEqual({ columns: 32, rows: 18 });
+    expect(SKETCH_DISPLAYS.map((display) => sketchSheet(display, 1).columns)).toEqual([28, 37, 44, 48, 57]);
+    expect([sketchSheet('55', 1), sketchSheet('55', 0.5), sketchSheet('55', 2), sketchSheet('32', 1.25)]).toEqual([{ columns: 48, rows: 27 }, { columns: 96, rows: 54 }, { columns: 24, rows: 13.5 }, { columns: 22, rows: 12.375 }]);
+    for (const display of SKETCH_DISPLAYS) {
+      for (let grid: number = SKETCH_GRID.least; grid <= SKETCH_GRID.most; grid += SKETCH_GRID.step) {
+        const { columns, rows } = sketchSheet(display, grid);
+        expect(columns * 9).toBe(rows * 16);
+        expect(columns * sketchCellPx(display, grid)).toBeCloseTo(SKETCH_SHEET_PX.width, 6);
+        expect(rows * sketchCellPx(display, grid)).toBeCloseTo(SKETCH_SHEET_PX.height, 6);
+        // The square is the asked size on the display, as near as whole columns come: within half a square across the display
+        expect(Math.abs((Number(display) * 16) / Math.hypot(16, 9) / columns / grid - 1)).toBeLessThanOrEqual(0.5 / (columns - 0.5));
+      }
+    }
+  });
+
+  it('step by a quarter inch, and no further than a sheet can have', () => {
+    expect([steppedGrid(1, 1), steppedGrid(1, -1), steppedGrid(1.25, 1), steppedGrid(SKETCH_GRID.least, -1), steppedGrid(SKETCH_GRID.most, 1)]).toEqual([1.25, 0.75, 1.5, SKETCH_GRID.least, SKETCH_GRID.most]);
+  });
+
+  it('are drawn smaller on the finished map the more of them there are, so its picture stays no wider than 7200 pixels', () => {
+    expect([sketchMapCellPx(sketchSheet('55', 1)), sketchMapCellPx(sketchSheet('32', 2)), sketchMapCellPx(sketchSheet('65', 1)), sketchMapCellPx(sketchSheet('65', 0.5))]).toEqual([150, 150, 126, 64]);
+    for (const display of SKETCH_DISPLAYS) {
+      for (let grid: number = SKETCH_GRID.least; grid <= SKETCH_GRID.most; grid += SKETCH_GRID.step) {
+        const sheet = sketchSheet(display, grid);
+        expect(sheet.columns * sketchMapCellPx(sheet)).toBeLessThanOrEqual(7300);
+      }
     }
   });
 
   it('read one drawn loop as fewer or more squares of floor', () => {
     // A loop over the middle half of the sheet, in pixels of its picture
     const loop = [[840, 472], [2520, 472], [2520, 1418], [840, 1418], [840, 472]] as const;
-    const floors = SKETCH_SIZES.map((size) => {
-      const cell = sketchCellPx(size, '55');
-      return sketchModel([{ pen: 'wall', points: loop.map(([x, y]) => ({ x: x / cell, y: y / cell })) }], 'fortress', sketchSheet(size, '55'))?.floors[0]?.rooms[0]?.cells?.length ?? 0;
+    const floors = [3, 1.5, 1].map((grid) => {
+      const cell = sketchCellPx('55', grid);
+      return sketchModel([{ pen: 'wall', points: loop.map(([x, y]) => ({ x: x / cell, y: y / cell })) }], 'fortress', sketchSheet('55', grid))?.floors[0]?.rooms[0]?.cells?.length ?? 0;
     });
     expect(floors[0]).toBeGreaterThan(0);
     expect(floors[1]).toBeGreaterThan(floors[0]! * 3);
@@ -261,7 +282,7 @@ describe('brush marks', () => {
     expect(grown.floors[0]!.rooms).toEqual(bare.floors[0]!.rooms);
     expect(grown.floors[0]!.doors).toEqual([]);
     expect(bare.floors[0]!).toMatchObject({ trees: [], columns: [], water: [], waterCells: [] });
-    expect(sketchScenery([{ pen: 'wall', brush: 'statue', points: [{ x: 8, y: 8 }] }], SIZE)).toEqual({ trees: [], props: [], columns: [], water: [] });
+    expect(sketchScenery([{ pen: 'wall', brush: 'statue', points: [{ x: 8, y: 8 }] }], SIZE)).toEqual({ trees: [], props: [], columns: [], water: [], islands: [] });
   });
 
   it('set the pieces of the generator on the floor, one for a dot and a row along a line, and none in the rock', () => {
@@ -282,7 +303,7 @@ describe('brush marks', () => {
   });
 });
 
-describe('the four styles and the two displays', () => {
+describe('the four themes', () => {
   const two: SketchStroke[] = [
     { pen: 'wall', points: [{ x: 3, y: 3 }, { x: 9, y: 3 }, { x: 9, y: 9 }, { x: 3, y: 9 }, { x: 3, y: 3 }] },
     { pen: 'wall', points: [{ x: 9, y: 3 }, { x: 15, y: 3 }, { x: 15, y: 9 }, { x: 9, y: 9 }] },
@@ -312,20 +333,10 @@ describe('the four styles and the two displays', () => {
     expect(forest.rooms[0]!.cells).toContainEqual({ x: 9, y: 5 });
   });
 
-  it('make the large sheet of squares an inch on the display, 16:9 on either', () => {
-    expect([sketchSheet('large', '55'), sketchSheet('large', '46'), sketchSheet('medium', '46'), sketchSheet('small', '46')]).toEqual([{ columns: 48, rows: 27 }, { columns: 40, rows: 22.5 }, { columns: 32, rows: 18 }, { columns: 16, rows: 9 }]);
-    for (const display of SKETCH_DISPLAYS) {
-      expect(sketchSquareInches('large', display)).toBeCloseTo(1, 1);
-      expect(Number.isInteger(sketchCellPx('large', display))).toBe(true);
-    }
-    expect(sketchSquareInches('medium', '46')).toBeCloseTo(1.25, 1);
-    expect(sketchSquareInches('medium', '55')).toBeCloseTo(1.5, 1);
-  });
-
-  it('read a sheet whose last row is half a square, and frame the map on all of it', () => {
-    const sheet = sketchSheet('large', '46');
-    const model = sketchModel([{ pen: 'wall', points: [{ x: 3, y: 16 }, { x: 12, y: 16 }, { x: 12, y: 22.4 }, { x: 3, y: 22.4 }, { x: 3, y: 16 }] }], 'fortress', sheet)!;
-    expect(model.frame).toEqual({ x: 0, y: 0, w: 40, h: 22.5 });
-    expect(Math.max(...model.floors[0]!.rooms[0]!.cells!.map((c) => c.y))).toBe(21);
+  it('read a sheet whose last row is part of a square, and frame the map on all of it', () => {
+    const sheet = sketchSheet('50', 1);
+    const model = sketchModel([{ pen: 'wall', points: [{ x: 3, y: 18 }, { x: 12, y: 18 }, { x: 12, y: 24.6 }, { x: 3, y: 24.6 }, { x: 3, y: 18 }] }], 'fortress', sheet)!;
+    expect(model.frame).toEqual({ x: 0, y: 0, w: 44, h: 24.75 });
+    expect(Math.max(...model.floors[0]!.rooms[0]!.cells!.map((c) => c.y))).toBe(23);
   });
 });

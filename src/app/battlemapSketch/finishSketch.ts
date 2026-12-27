@@ -10,7 +10,7 @@ import { presentTab } from '../services/PlayerWindowPresenter';
 import { PlayerWindowService } from '../services/PlayerWindowService';
 import { presentedSceneOf } from '../services/presentedScene';
 import { showNotice } from '../ui/notice';
-import { sketchSheet } from './sketchInks';
+import { sketchMapCellPx, sketchSheet } from './sketchInks';
 import { sketchModel } from './sketchModel';
 import { discardSketch } from './sketchSession';
 import { sketchStateOf } from './sketchState';
@@ -44,7 +44,8 @@ export async function finishSketch(app: App): Promise<void> {
     await view.switchToTab(tab.id);
     const state = view.getStore().getState();
     if (!state.mapLoaded || state.mapPath !== sketch.scenePath) throw new Error('The sketch scene is not shown');
-    const model = sketchModel(drawnStrokes(view), sketch.kind, sketchSheet(sketch.size, sketch.display));
+    const sheet = sketchSheet(sketch.display, sketch.grid);
+    const model = sketchModel(drawnStrokes(view), sketch.kind, sheet);
     if (!model) {
       showNotice(t('tableStream.sketch.noFloor'));
       return;
@@ -61,6 +62,7 @@ export async function finishSketch(app: App): Promise<void> {
       view: DEFAULT_VIEW,
       collectionId,
       plain: true,
+      pxPerCell: sketchMapCellPx(sheet),
     });
     if (!result.ok) {
       showNotice(result.problem);

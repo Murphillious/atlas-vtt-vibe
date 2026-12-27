@@ -39,7 +39,7 @@ export function drawnStrokes(view: AtlasView): DrawnStroke[] {
     if (annotation.kind !== 'drawing' || !SKETCH_SHAPES.has(annotation.shape)) continue;
     const mark = markOfInk(annotation.color);
     if (!mark) continue;
-    drawn.push({ id: annotation.id, ...mark, points: annotation.points.map((p) => ({ x: p.x / cell, y: p.y / cell })), at: annotation.record.timestamp });
+    drawn.push({ id: annotation.id, ...mark, ...(annotation.opacity < 1 && { cells: true as const }), points: annotation.points.map((p) => ({ x: p.x / cell, y: p.y / cell })), at: annotation.record.timestamp });
   }
   return drawn.sort((a, b) => a.at - b.at).map(({ at: _at, ...stroke }) => stroke);
 }

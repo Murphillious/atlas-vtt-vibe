@@ -60,3 +60,18 @@
 .atlas-battlemap-sketch__brushes {
   margin-top: $spacing-xs;
 }
+
+// The style picker's gallery under the bar: four cards a row, each a style's picture with its name
+.atlas-dropdown-content.atlas-battlemap-sketch__styles {
+  left: 0;
+  width: 560px;
+  max-width: 90vw;
+  margin-top: $spacing-s;
+  padding: $spacing-m;
+  overflow-y: auto;
+
+  .atlas-dungeon-style-gallery {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: $spacing-m;
+  }
+}

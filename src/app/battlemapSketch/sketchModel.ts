@@ -3,6 +3,8 @@ import { DUNGEON_GENERATOR_VERSION, type CellDir, type CellPoint, type DoorKind,
 import { fnv1a32 } from '../utils/hashing';
 import type { SheetPoint, SketchKind, SketchStroke } from './sketchInks';
 import { insideOutline, sketchScenery } from './sketchBrushes';
+import { sketchBridges } from './sketchBridges';
+import { sketchRoads } from './sketchWays';
 import { sketchFloor, type SheetSize, type SketchFloor } from './sketchRaster';
 import { sketchTerrain } from './sketchTerrain';
 
@@ -171,7 +173,7 @@ export function sketchModel(strokes: readonly SketchStroke[], kind: SketchKind, 
     rooms, doors, props,
     trees: scenery.trees,
     columns: scenery.columns.filter((column) => room(Math.floor(column.x), Math.floor(column.y)) !== null),
-    rubble: [], cracks: [], water: scenery.water,
+    rubble: [], cracks: [], water: scenery.water, roads: sketchRoads(strokes), bridges: sketchBridges(strokes),
     waterCells: rooms.flatMap((each) => each.cells ?? []).filter((cell) => wet({ x: cell.x + 0.5, y: cell.y + 0.5 })), stairs: [],
     terrain: sketchTerrain(strokes, size, rooms.flatMap((each) => each.cells ?? []), room, kind === 'cavern' || kind === 'forest'), growth: [],
     ...((kind === 'cavern' || kind === 'forest') && { cave: { lane: [], heights: rooms.map(() => 0), faults: [], basins: [], streams: [], dams: [] } }),

@@ -15,7 +15,7 @@ export type SketchKind = 'fortress' | 'mansion' | 'cavern' | 'forest';
 export type SketchPen = 'wall' | 'rock' | 'brush' | 'opening' | 'door';
 
 /** What the brush pen sets down: trees and bushes, water, the pieces the dungeon generator draws, and the floor's heights (a raised dais, a pit or trench, dry land in water). */
-export const SKETCH_BRUSHES = ['foliage', 'water', 'pillar', 'statue', 'fountain', 'well', 'campfire', 'stalagmites', 'crystals', 'mushrooms', 'dais', 'platform', 'island', 'pit', 'stonePit', 'darkPit', 'hole', 'stoneSteps', 'woodSteps', 'earthSteps'] as const;
+export const SKETCH_BRUSHES = ['foliage', 'water', 'river', 'stream', 'road', 'path', 'footBridge', 'woodBridge', 'stoneBridge', 'pillar', 'statue', 'fountain', 'well', 'campfire', 'stalagmites', 'crystals', 'mushrooms', 'dais', 'platform', 'island', 'pit', 'stonePit', 'darkPit', 'hole', 'stoneSteps', 'woodSteps', 'earthSteps'] as const;
 
 /** The size of line that marks steps as turned across their mark. */
 export const TURNED_SIZE = 'l';
@@ -88,6 +88,13 @@ export const SKETCH_INKS: Readonly<Record<SketchPen, string>> = {
 export const SKETCH_BRUSH_INKS: Readonly<Record<SketchBrush, string>> = {
   foliage: SKETCH_INKS.brush,
   water: '#53dfdd',
+  river: '#3a86ff',
+  stream: '#90e0ef',
+  road: '#bc6c25',
+  path: '#dda15e',
+  footBridge: '#a47148',
+  woodBridge: '#8a5a44',
+  stoneBridge: '#adb5bd',
   pillar: '#9aa5b1',
   statue: '#a882ff',
   fountain: '#00b0f0',

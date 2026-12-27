@@ -1,10 +1,12 @@
 import type { DungeonTerrain, TerrainKind } from '../../model';
 import { HOLE_KINDS } from '../../terrain/catalog';
+import { drawBuiltRoads } from './builtRoads';
 import type { Hand } from '../art/hand';
 import { onCaveFloor } from '../cave/caveArt';
 import { UNDERGROWTH } from '../growth/growthForms';
 import { drawAven } from './aven';
 import { drawBridges } from './bridges';
+import { drawDrawnBridges } from './drawnBridges';
 import { drawBoneLitter, drawGuano, drawSulphurCrust } from './caveStains';
 import { drawBoulderChoke, drawRimstone } from './caveStones';
 import { drawLowWall, drawRubbleHeap } from './cover';
@@ -87,6 +89,7 @@ function drawLayer(hand: Hand, table: Partial<Record<TerrainKind, Draw>>, colour
 }
 
 export function drawTerrainGround(hand: Hand, colours: TerrainColours): void {
+  drawBuiltRoads(hand);
   drawLayer(hand, GROUND, colours);
   drawLayer(hand, RAISED, colours);
 }
@@ -98,4 +101,5 @@ export function drawTerrainStanding(hand: Hand, colours: TerrainColours): void {
 export function drawTerrainOpenings(hand: Hand): void {
   drawHoles(hand);
   drawBridges(hand);
+  drawDrawnBridges(hand);
 }

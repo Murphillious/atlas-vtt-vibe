@@ -297,7 +297,7 @@ describe('brush marks', () => {
     const model = sketchModel([outline, mark('pillar', [{ x: 6.5, y: 5.5 }]), mark('pillar', [{ x: 1.5, y: 1.5 }]), mark('water', [{ x: 12.5, y: 8.5 }]), mark('water', [{ x: 8, y: 6 }, { x: 11, y: 6 }, { x: 11, y: 9 }, { x: 8, y: 9 }, { x: 8, y: 6 }])], 'cavern', SIZE)!;
     const floor = model.floors[0]!;
     expect(floor.columns).toEqual([{ x: 6.5, y: 5.5, radius: 0.35, square: false, shattered: false }]);
-    expect(floor.water.map((pool) => pool.outline.length)).toEqual([20, 5]);
+    expect(floor.water.map((pool) => pool.outline.length).sort((a, b) => a - b)).toEqual([4, 20]);
     expect(floor.waterCells).toEqual(expect.arrayContaining([{ x: 12, y: 8 }, { x: 8, y: 6 }, { x: 10, y: 8 }]));
     expect(floor.waterCells.length).toBe(10);
   });

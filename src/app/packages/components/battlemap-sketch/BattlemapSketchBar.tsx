@@ -1,5 +1,5 @@
 import React, { useId, useSyncExternalStore } from 'react';
-import { ArrowUpDown, BrickWall, ChartNoAxesColumnIncreasing, Check, ChevronsDown, ChevronsUp, CircleArrowDown, CircleDashed, CircleDot, Cylinder, DoorClosed, DoorOpen, Droplets, Eraser, Flame, Gem, Grid2x2, Landmark, Layers, Logs, Minus, Mountain, Paintbrush, Pencil, PencilLine, Plus, RefreshCw, RotateCw, Signal, Slash, Sprout, Square, SquareArrowDown, TreePalm, Trees, Triangle, Undo2, Waves, X } from 'lucide-react';
+import { ArrowUpDown, Bridge, Fence, Footprints, SquareEqual, WavesVertical, BrickWall, ChartNoAxesColumnIncreasing, Check, ChevronsDown, ChevronsUp, CircleArrowDown, CircleDashed, CircleDot, Cylinder, DoorClosed, DoorOpen, Droplets, Eraser, Flame, Gem, Grid2x2, Landmark, Layers, Logs, Minus, Mountain, Paintbrush, Pencil, PencilLine, Plus, RefreshCw, RotateCw, Route, Signal, Spline, Slash, Sprout, Square, SquareArrowDown, TreePalm, Trees, Triangle, Undo2, Waves, X } from 'lucide-react';
 import { finishSketch, redrawSketchMap } from '../../../battlemapSketch/finishSketch';
 import { isStepsBrush, SKETCH_BRUSH_INKS, SKETCH_DISPLAYS, SKETCH_GRID, SKETCH_KINDS, sketchInk, sketchSheet, type SketchDisplay, type SketchBrush, type SketchKind, type SketchPen, type SketchTool } from '../../../battlemapSketch/sketchInks';
 import { cancelSketch, setSketchBrush, setSketchDescend, setSketchDisplay, setSketchKind, setSketchLook, setSketchPen, setSketchTool, setSketchTurn, stepSketchGrid, undoSketchStroke } from '../../../battlemapSketch/sketchSession';
@@ -39,6 +39,13 @@ const PENS: readonly { pen: SketchPen; icon: typeof BrickWall; label: string }[]
 const BRUSHES: readonly { brush: SketchBrush; icon: typeof BrickWall; label: string }[] = [
   { brush: 'foliage', icon: Trees, label: t('tableStream.sketch.brush.foliage') },
   { brush: 'water', icon: Waves, label: t('tableStream.sketch.brush.water') },
+  { brush: 'river', icon: WavesVertical, label: t('tableStream.sketch.brush.river') },
+  { brush: 'stream', icon: Spline, label: t('tableStream.sketch.brush.stream') },
+  { brush: 'road', icon: Route, label: t('tableStream.sketch.brush.road') },
+  { brush: 'path', icon: Footprints, label: t('tableStream.sketch.brush.path') },
+  { brush: 'footBridge', icon: Fence, label: t('tableStream.sketch.brush.footBridge') },
+  { brush: 'woodBridge', icon: Bridge, label: t('tableStream.sketch.brush.woodBridge') },
+  { brush: 'stoneBridge', icon: SquareEqual, label: t('tableStream.sketch.brush.stoneBridge') },
   { brush: 'pillar', icon: Cylinder, label: t('tableStream.sketch.brush.pillar') },
   { brush: 'statue', icon: Landmark, label: t('tableStream.sketch.brush.statue') },
   { brush: 'fountain', icon: Droplets, label: t('tableStream.sketch.brush.fountain') },

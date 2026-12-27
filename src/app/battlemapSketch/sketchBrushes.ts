@@ -6,6 +6,7 @@ import { clamp } from '../utils/math';
 import type { SheetPoint, SketchBrush, SketchStroke } from './sketchInks';
 import { crossedSquares, type SheetSize } from './sketchRaster';
 import { squareRing } from './sketchSquares';
+import { flowWater, isFlowBrush } from './sketchWays';
 
 /** A bush's crown, and the widest a tree's may be, in squares. */
 const BUSH_RADIUS = 0.5;
@@ -109,6 +110,10 @@ export function sketchScenery(strokes: readonly SketchStroke[], size: SheetSize)
       else scenery.islands.push(...rings);
       return;
     }
+    if (isFlowBrush(brush)) {
+      scenery.water.push(...flowWater(stroke.points, brush).map((outline) => ({ outline })));
+      return;
+    }
     const spots = stroke.cells ? { row: true, at: crossedSquares(stroke.points, size).map((c) => ({ x: c.x + 0.5, y: c.y + 0.5 })), reach: 0.5 } : null;
     const { row, at, reach } = spots ?? placesOf(stroke.points, brush === 'foliage' ? BUSH_STEP : brush === 'water' ? POOL_RADIUS : brush === 'island' ? ISLAND_RADIUS * 2 : PIECE_STEP);
     const places = at.filter(onSheet);
@@ -127,6 +132,8 @@ export function sketchScenery(strokes: readonly SketchStroke[], size: SheetSize)
     }
   });
   // Water less its islands, as clipping gives it back: an island wholly in a pool is a ring wound the other way, which the renderer's fill leaves dry.
+  // Waters that meet are one water: a river through a pool, two streams that join
+  if (scenery.water.length > 1) scenery.water = unionRings(scenery.water.map((pool) => pool.outline)).map((outline) => ({ outline }));
   if (scenery.islands.length > 0 && scenery.water.length > 0) scenery.water = subtractRings(scenery.water.map((pool) => pool.outline), scenery.islands).map((outline) => ({ outline }));
   return scenery;
 }

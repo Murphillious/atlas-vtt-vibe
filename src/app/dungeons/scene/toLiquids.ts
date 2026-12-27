@@ -151,7 +151,7 @@ function drawnOver(dungeon: VisibleDungeon, view: DungeonView): Vec[][] {
     .filter(piece => roomShapes.has(piece.room) && !UNDER_WATER.has(piece.kind) && !(piece.traits.hazard && HAZARD_LIQUID[piece.traits.hazard]))
     .flatMap(terrainOver);
   const props = view.props ? floor.props.filter(prop => roomShapes.has(prop.room)).map(propPolygon) : [];
-  const decks = (floor.rivers ?? []).flatMap(river => river.bridges.map(deckOf));
+  const decks = [...(floor.rivers ?? []).flatMap(river => river.bridges), ...(floor.bridges ?? [])].map(deckOf);
   return [...stairs, ...terrain, ...props, ...floor.columns.map(columnRing), ...decks];
 }
 

@@ -193,6 +193,11 @@ export interface DungeonRiverBridge {
   breadth: number;
 }
 
+/** A bridge drawn by hand (a battlemap sketch's), over whatever water lies under it: of planks, or a slab of dressed stone. */
+export interface DungeonDrawnBridge extends DungeonRiverBridge {
+  of: 'wood' | 'stone';
+}
+
 /** A road through a Forest, from beyond one edge of the map to beyond another: its middle line and width in cells, and whether carts have worn ruts in it (a cart road) or not (a footpath). */
 export interface DungeonRoad {
   points: CellPoint[];
@@ -258,6 +263,8 @@ export interface DungeonFloor {
   grounds?: HouseGrounds;
   /** Trees and bushes that stand by themselves, on the floor or outside it; never set by the generator (a sketched battlemap's). */
   trees?: DungeonTree[];
+  /** Bridges drawn by hand, on any floor; never set by the generator (a sketched battlemap's). */
+  bridges?: DungeonDrawnBridge[];
 }
 
 /** A tree or a bush seen from above: its trunk, and how far its crown reaches round it, in cells. */

@@ -211,6 +211,8 @@ export interface DungeonRiver {
   /** Bank to bank, by point, in cells; the water is narrower where a bar lies on the inside of a bend (`riverShape.ts`). */
   widths: number[];
   bridges: DungeonRiverBridge[];
+  /** A river drawn by hand (a battlemap sketch's): its water reaches both banks everywhere, with no bars on its bends. Never set by the generator. */
+  drawn?: true;
   /** Islands of gravel the river parts round, each an outline, in cells. */
   islands?: CellPoint[][];
 }

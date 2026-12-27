@@ -1,7 +1,8 @@
-import type { CellPoint, DungeonRoad } from '../dungeons/model';
+import type { CellPoint, DungeonLake, DungeonRiver, DungeonRoad } from '../dungeons/model';
 import { lineRings } from '../dungeons/render/clipShapes';
 import { resampled } from '../dungeons/render/vertical/runs';
 import type { SheetPoint, SketchBrush, SketchStroke } from './sketchInks';
+import type { SheetSize } from './sketchRaster';
 
 /**
  * The brushes that lay a way along the line drawn: a river and a stream of water, a cart road and
@@ -50,4 +51,38 @@ export function sketchRoads(strokes: readonly SketchStroke[]): DungeonRoad[] {
     if (!isRoadBrush(brush) || lengthOf(stroke.points) < MIN_WAY) return [];
     return [{ points: wayLine(stroke.points), width: ROAD_WIDTH[brush], ruts: brush === 'road' }];
   });
+}
+
+/** How far apart a Forest river's points lie, as the generator's do; how near the sheet's edge an end runs on off the map, and how far it runs on; the corners of the round water an end within the map has. In squares. */
+const RIVER_STEP = 0.25;
+const EDGE_REACH = 1.5;
+const RUN_ON = 5;
+const END_POINTS = 16;
+
+/**
+ * A forest sketch's rivers and streams as a Forest's own, which its woods part for: each runs
+ * through the trees wherever its line was drawn, and an end drawn at the sheet's edge runs on off
+ * the map. An end within the map is round, a lake as small as the river is wide. `islands` lie dry in them.
+ */
+export function forestRivers(strokes: readonly SketchStroke[], size: SheetSize, islands: readonly CellPoint[][]): { rivers: DungeonRiver[]; lakes: DungeonLake[] } {
+  const rivers: DungeonRiver[] = [];
+  const lakes: DungeonLake[] = [];
+  const atEdge = (p: CellPoint): boolean => p.x < EDGE_REACH || p.y < EDGE_REACH || p.x > size.columns - EDGE_REACH || p.y > size.rows - EDGE_REACH;
+  for (const stroke of strokes) {
+    const brush = stroke.pen === 'brush' ? stroke.brush : undefined;
+    if (!isFlowBrush(brush) || lengthOf(stroke.points) < MIN_WAY) continue;
+    const line = wayLine(stroke.points);
+    const half = FLOW_HALF[brush];
+    for (const [end, next] of [[line[0]!, line[1]!], [line[line.length - 1]!, line[line.length - 2]!]] as const) {
+      const len = Math.hypot(end.x - next.x, end.y - next.y) || 1;
+      const on = { x: end.x + ((end.x - next.x) / len) * RUN_ON, y: end.y + ((end.y - next.y) / len) * RUN_ON };
+      if (!atEdge(end)) lakes.push({ outline: Array.from({ length: END_POINTS }, (_, k) => ({ x: end.x + Math.cos((k / END_POINTS) * Math.PI * 2) * half, y: end.y + Math.sin((k / END_POINTS) * Math.PI * 2) * half })) });
+      else if (end === line[0]) line.unshift(on);
+      else line.push(on);
+    }
+    const points = resampled(line, RIVER_STEP);
+    rivers.push({ points, widths: points.map(() => half * 2), bridges: [], drawn: true });
+  }
+  if (rivers[0] && islands.length > 0) rivers[0].islands = islands.map((island) => island.map((p) => ({ x: p.x, y: p.y })));
+  return { rivers, lakes };
 }

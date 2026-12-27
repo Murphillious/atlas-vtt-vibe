@@ -4,7 +4,8 @@ import { fnv1a32 } from '../utils/hashing';
 import type { SheetPoint, SketchKind, SketchStroke } from './sketchInks';
 import { insideOutline, sketchScenery } from './sketchBrushes';
 import { sketchBridges } from './sketchBridges';
-import { sketchRoads } from './sketchWays';
+import { forestRivers, isFlowBrush, sketchRoads } from './sketchWays';
+import { floorWater } from '../dungeons/forest/riverShape';
 import { sketchFloor, type SheetSize, type SketchFloor } from './sketchRaster';
 import { sketchTerrain } from './sketchTerrain';
 
@@ -161,14 +162,18 @@ export function sketchModel(strokes: readonly SketchStroke[], kind: SketchKind, 
     const home = room(Math.floor(boulder.x), Math.floor(boulder.y));
     return home === null ? [] : [{ kind: 'boulder', x: boulder.x, y: boulder.y, rotation: (index * 2.399963) % (Math.PI * 2), scale: boulder.scale, room: home }];
   });
-  const scenery = sketchScenery(strokes, size);
+  // A forest's rivers are its own, which the woods part for: they are no pools of the floor
+  const flows = kind === 'forest' ? strokes.filter((stroke) => stroke.pen === 'brush' && isFlowBrush(stroke.brush)) : [];
+  const scenery = sketchScenery(flows.length > 0 ? strokes.filter((stroke) => !flows.includes(stroke)) : strokes, size);
+  const forest = forestRivers(flows, size, scenery.islands);
+  const flowing = floorWater(forest.rivers, forest.lakes);
   // What stands, stands on floor: a piece set down in the rock is left out.
   for (const piece of scenery.props) {
     const home = room(Math.floor(piece.x), Math.floor(piece.y));
     if (home !== null) props.push({ ...piece, room: home });
   }
   // A ring wound the other way is an island's shore: a point is in the water inside an odd number of rings
-  const wet = (p: SheetPoint): boolean => scenery.water.filter((pool) => insideOutline(p, pool.outline)).length % 2 === 1;
+  const wet = (p: SheetPoint): boolean => [scenery.water.map((pool) => pool.outline), flowing].some((rings) => rings.filter((ring) => insideOutline(p, ring)).length % 2 === 1);
   const plan: DungeonFloor = {
     rooms, doors, props,
     trees: scenery.trees,
@@ -178,6 +183,7 @@ export function sketchModel(strokes: readonly SketchStroke[], kind: SketchKind, 
     terrain: sketchTerrain(strokes, size, rooms.flatMap((each) => each.cells ?? []), room, kind === 'cavern' || kind === 'forest'), growth: [],
     ...((kind === 'cavern' || kind === 'forest') && { cave: { lane: [], heights: rooms.map(() => 0), faults: [], basins: [], streams: [], dams: [] } }),
     ...(kind === 'forest' && { forest: true as const }),
+    ...(forest.rivers.length > 0 && { rivers: forest.rivers, lakes: forest.lakes }),
     ...(house && { walls: 'edges' as const }),
   };
   return {

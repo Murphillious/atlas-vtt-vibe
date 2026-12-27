@@ -52,7 +52,7 @@ function banks(river: DungeonRiver): Banks {
     const half = widths[i]! / 2;
     // How sharp the bend is for a river this wide: 0 straight, 1 near the tightest a river turns.
     const bend = Math.max(0, Math.min(1, (Math.abs(turn[i]!) * widths[i]! - 0.08) / 0.3));
-    const bar = widths[i]! < BAR_LEAST_WIDTH ? 0 : BAR_SHARE * widths[i]! * bend * bend * (3 - 2 * bend);
+    const bar = river.drawn || widths[i]! < BAR_LEAST_WIDTH ? 0 : BAR_SHARE * widths[i]! * bend * bend * (3 - 2 * bend);
     // A bend turning left has its inside, and its bar, on the left.
     const [inLeft, inRight] = turn[i]! > 0 ? [bar, 0] : [0, bar];
     found.left.push({ x: p.x + n.x * half, y: p.y + n.y * half });

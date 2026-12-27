@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sketchSheet, type SheetPoint, type SketchBrush, type SketchStroke } from '../../../src/app/battlemapSketch/sketchInks';
 import { sketchModel } from '../../../src/app/battlemapSketch/sketchModel';
 import { wayLine } from '../../../src/app/battlemapSketch/sketchWays';
+import { riverBars } from '../../../src/app/dungeons/forest/riverShape';
 import { signedArea2 } from '../../../src/app/dungeons/render/geometry';
 
 const SIZE = sketchSheet('55', 1.5);
@@ -70,5 +71,24 @@ describe('the brushes that lay a way', () => {
     expect(bridges.map((bridge) => [bridge.of, bridge.breadth])).toEqual([['stone', 2], ['stone', 3], ['stone', 4], ['stone', 2], ['wood', 2]]);
     expect(bridges[1]).toMatchObject({ at: { x: 7.5, y: 8 }, along: { x: 0, y: 1 }, length: 6 });
     expect(bridges[3]).toMatchObject({ along: { x: 1, y: 0 }, length: 5 });
+  });
+
+  it('make a forest sketch\'s river the Forest\'s own, which runs on off the map from the sheet\'s edge and ends round within it', () => {
+    const floor = floorOf([mark('river', [{ x: 0.5, y: 7 }, { x: 12, y: 7 }]), mark('water', box(14, 9, 17, 12)), mark('stream', across)], 'forest');
+    expect(floor.water).toHaveLength(1);
+    const [river, stream] = floor.rivers!;
+    expect(river!.widths.every((width) => width === 2)).toBe(true);
+    expect(river!.points[0]!.x).toBeCloseTo(-4.5);
+    expect(river!.points[river!.points.length - 1]).toEqual({ x: 12, y: 7 });
+    expect(stream!.widths[0]).toBeCloseTo(0.6);
+    const bent = floorOf([mark('river', [{ x: 6, y: 5 }, { x: 12, y: 5 }, { x: 12, y: 11 }])], 'forest').rivers![0]!;
+    expect(riverBars(bent)).toEqual([]);
+    expect(riverBars({ ...bent, drawn: undefined }).length).toBeGreaterThan(0);
+    // The river's end in the glade and both of the stream's
+    expect(floor.lakes).toHaveLength(3);
+    expect(keys(floor.waterCells)).toContain('8,6');
+    expect(keys(floor.waterCells)).toContain('15,10');
+    expect(keys(floor.waterCells)).not.toContain('8,9');
+    expect(floorOf([mark('river', across)], 'cavern').rivers).toBeUndefined();
   });
 });

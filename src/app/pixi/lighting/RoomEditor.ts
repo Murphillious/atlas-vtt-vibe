@@ -1,6 +1,7 @@
 import type { EventEmitter } from '../../utils/typedEmitter';
 import type { Viewport } from 'pixi-viewport';
 import { strokePolygons } from '../../lighting/exploredEdits';
+import { circleOutline } from '../../lighting/roomCircle';
 import { roomDoor } from '../../lighting/roomDoor';
 import { areaOf, type RoomArea } from '../../lighting/rooms';
 import { carvedWalls, filledWalls } from '../../lighting/wallCarving';
@@ -38,9 +39,11 @@ export type RoomKeys = { altKey: boolean; shiftKey?: boolean };
 
 /** How far, in screen pixels, a door must be dragged to be one. */
 const DOOR_DRAG = 5;
+/** How large, in screen pixels, a circle's radius must be dragged to be one. */
+const CIRCLE_DRAG = 5;
 
 /**
- * The lighting tool's rooms mode: rooms are carved out of the rock with a rectangle, corner by
+ * The lighting tool's rooms mode: rooms are carved out of the rock with a rectangle, a circle dragged from its centre, corner by
  * corner, with a lasso or a brush, and filled back in the same ways. A room is its walls and
  * nothing else: carving writes walls like any others (`carvedWalls`), one write and one undo step, which the
  * walls mode then edits, and a shape carved into a room opens into it. A door is dragged across
@@ -57,6 +60,8 @@ export class RoomEditor {
   private readonly brush: RoomPointer;
   /** Where a door being dragged starts, and whether it is a secret door (Alt). */
   private door: { from: Point; secret: boolean } | null = null;
+  /** The centre of a circle being dragged out to its edge. */
+  private circle: Point | null = null;
   /** The stroke under way fills rock back in. */
   private filling = false;
   private readonly cleanups: Array<() => void> = [];
@@ -116,7 +121,7 @@ export class RoomEditor {
 
   /** A shape, a polygon's corners or a door is under way: the presses until it ends are the mode's own. */
   get busy(): boolean {
-    return this.stroke.active || this.draft.length > 0 || this.door !== null;
+    return this.stroke.active || this.draft.length > 0 || this.door !== null || this.circle !== null;
   }
 
   private get shown(): boolean {
@@ -144,6 +149,10 @@ export class RoomEditor {
     if (roomTool.shape === 'polygon') {
       if (closesDraft(this.draft, point, this.zoom())) this.closeDraft();
       else this.draft.push(at);
+    } else if (roomTool.shape === 'circle') {
+      this.circle = at;
+      this.pointer = at;
+      this.watchPointer(true);
     } else {
       // A bucket is dragged like a brush: it pours from every point of the path on release, and carves the brush's trail too.
       this.stroke.mode = roomTool.shape === 'bucket' ? 'brush' : roomTool.shape;
@@ -174,6 +183,14 @@ export class RoomEditor {
       const { from, secret } = this.door;
       this.door = null;
       if (this.pointer && Math.hypot(this.pointer.x - from.x, this.pointer.y - from.y) * this.zoom() > DOOR_DRAG) this.placeDoor(from, this.pointer, secret);
+      this.draw();
+      return;
+    }
+    if (this.circle) {
+      const centre = this.circle;
+      this.circle = null;
+      const radius = this.pointer ? Math.hypot(this.pointer.x - centre.x, this.pointer.y - centre.y) : 0;
+      if (radius * this.zoom() > CIRCLE_DRAG) this.apply(areaOf([circleOutline(centre, radius)]));
       this.draw();
       return;
     }
@@ -214,6 +231,7 @@ export class RoomEditor {
     this.bucket.settle();
     this.watchPointer(false);
     this.door = null;
+    this.circle = null;
     this.stroke.cancel();
     this.brush.end();
     this.draft = [];
@@ -224,6 +242,7 @@ export class RoomEditor {
   private readonly abort = (): void => {
     this.watchPointer(false);
     this.door = null;
+    this.circle = null;
     this.stroke.cancel();
     this.draw();
   };
@@ -279,7 +298,7 @@ export class RoomEditor {
 
   /** Alt held or not while nothing is under way: what the next stroke does. A stroke keeps what its press chose. */
   private takeAlt(altKey: boolean): void {
-    if (this.stroke.active || this.draft.length > 0) return;
+    if (this.stroke.active || this.draft.length > 0 || this.circle) return;
     this.filling = (this.deps.store.getState().roomTool.action === 'fill') !== altKey;
     this.bucket.altHeld = altKey;
   }
@@ -287,7 +306,7 @@ export class RoomEditor {
   private draw(): void {
     // The rock is darkened for the walls as they are; nothing is drawn anew where they did not change.
     this.overlay.drawShade();
-    const preview = this.shown ? { stroke: this.stroke, draft: this.draft, pointer: this.pointer, door: this.door?.from ?? null, filling: this.filling, pours: this.bucket.pours, lead: this.brush.lead } : null;
+    const preview = this.shown ? { stroke: this.stroke, draft: this.draft, pointer: this.pointer, door: this.door?.from ?? null, circle: this.circle, filling: this.filling, pours: this.bucket.pours, lead: this.brush.lead } : null;
     this.overlay.draw(preview);
   }
 

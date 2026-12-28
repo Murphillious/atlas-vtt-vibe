@@ -2,6 +2,7 @@ import { Container, Graphics } from 'pixi.js';
 import type { Viewport } from 'pixi-viewport';
 import { outlinesWithHoles, ringPoints, type RoomArea } from '../../lighting/rooms';
 import { BrushOutline } from '../../lighting/brushOutline';
+import { circleOutline } from '../../lighting/roomCircle';
 import { wallSpaces } from '../../lighting/wallSpaces';
 import { levelObjects } from '../../levels/levelObjects';
 import type { ViewAtlasStore } from '../../storeFactory';
@@ -30,6 +31,8 @@ export interface RoomPreview {
   pointer: Point | null;
   /** Where a door being dragged starts. */
   door: Point | null;
+  /** The centre of a circle being dragged out to the pointer. */
+  circle: Point | null;
   filling: boolean;
   /** A bucket that pours on release (not one Alt turned into its brush alone). */
   pours: boolean;
@@ -114,8 +117,14 @@ export class RoomOverlay {
     this.drawShape(shape, shape.filling ? STROKE_COLORS.erase : STROKE_COLORS.paint, accent, line, this.store.getState().roomTool, roomSizesOf(this.store.getState()));
   }
 
-  private drawShape({ stroke, draft, pointer, door, filling, pours, lead }: RoomPreview, color: number, accent: number, line: number, tool: RoomToolOptions, sizes: RoomSizes): void {
+  private drawShape({ stroke, draft, pointer, door, circle, filling, pours, lead }: RoomPreview, color: number, accent: number, line: number, tool: RoomToolOptions, sizes: RoomSizes): void {
     if (door && pointer) this.preview.moveTo(door.x, door.y).lineTo(pointer.x, pointer.y).stroke({ width: 4 * line, color: accent });
+    if (circle && pointer) {
+      // The walls as they will be carved: the same sides, not a true circle.
+      const outline = circleOutline(circle, Math.hypot(pointer.x - circle.x, pointer.y - circle.y)).flatMap((p) => [p.x, p.y]);
+      if (outline.length > 0) this.preview.poly(outline, true).fill({ color, alpha: 0.15 }).stroke({ width: 2 * line, color, alpha: 0.6 });
+      this.preview.circle(circle.x, circle.y, 3 * line).fill({ color });
+    }
     if (draft.length > 0) {
       const points = pointer ? [...draft, pointer] : draft;
       this.preview.poly(points.flatMap((p) => [p.x, p.y]), false).stroke({ width: 2 * line, color });

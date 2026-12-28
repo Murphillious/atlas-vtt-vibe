@@ -5,6 +5,7 @@ export const rooms: Translation = {
   'rooms.fill': 'Riempi',
   'rooms.door': 'Porta',
   'rooms.rectangle': 'Rettangolo',
+  'rooms.circle': 'Cerchio',
   'rooms.points': 'Punti',
   'rooms.lasso': 'Lazo',
   'rooms.brush': 'Pennello',
@@ -18,6 +19,7 @@ export const rooms: Translation = {
   'rooms.carveTip': 'Scava una stanza nella roccia. Tieni premuto Alt per riempire',
   'rooms.fillTip': 'Riempi di nuovo con la roccia. Tieni premuto Alt per scavare',
   'rooms.rectangleTip': 'Tieni premuto Maiusc per agganciare alla griglia',
+  'rooms.circleTip': 'Cerchio, trascinato dal centro: una torre rotonda. Tieni premuto Maiusc per agganciare centro e bordo alla griglia',
   'rooms.pointsTip': 'Fai clic sui vertici, poi di nuovo sul primo per chiudere. Maiusc aggancia alla griglia',
   'rooms.doorHint': 'Trascina attraverso un’apertura. Tieni premuto Alt per una porta segreta',
 };

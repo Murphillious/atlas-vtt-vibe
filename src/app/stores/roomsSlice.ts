@@ -9,7 +9,7 @@ export interface RoomToolOptions {
   /** A door is dragged across an opening; Alt makes it a secret door. */
   action: 'carve' | 'fill' | 'door';
   /** The bucket pours over the map's art and takes the floor it finds up to the walls (`pourBucket`). */
-  shape: 'rectangle' | 'polygon' | 'lasso' | 'brush' | 'bucket';
+  shape: 'rectangle' | 'circle' | 'polygon' | 'lasso' | 'brush' | 'bucket';
   /** How readily the bucket stops at an edge (`BUCKET_SENSITIVITY`). */
   bucketSensitivity: number;
   /** Stabilization: a brush or bucket stroke trails on a rope twice the brush's size behind the pointer (`pulled`). Remembered on the device. */

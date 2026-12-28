@@ -5,6 +5,7 @@ export const rooms: Translation = {
   'rooms.fill': 'Auffüllen',
   'rooms.door': 'Tür',
   'rooms.rectangle': 'Rechteck',
+  'rooms.circle': 'Kreis',
   'rooms.points': 'Punkte',
   'rooms.lasso': 'Lasso',
   'rooms.brush': 'Pinsel',
@@ -18,6 +19,7 @@ export const rooms: Translation = {
   'rooms.carveTip': 'Höhle einen Raum aus dem Fels. Halte Alt zum Auffüllen',
   'rooms.fillTip': 'Fülle Fels wieder auf. Halte Alt zum Aushöhlen',
   'rooms.rectangleTip': 'Halte Shift, um am Raster einzurasten',
+  'rooms.circleTip': 'Kreis, von der Mitte aus gezogen: ein runder Turm. Halte Shift, um Mitte und Rand am Raster einrasten zu lassen',
   'rooms.pointsTip': 'Klicke Ecken, dann erneut die erste zum Schließen. Shift rastet am Raster ein',
   'rooms.doorHint': 'Ziehe quer über eine Öffnung. Halte Alt für eine Geheimtür',
 };

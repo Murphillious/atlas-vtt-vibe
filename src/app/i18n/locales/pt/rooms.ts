@@ -5,6 +5,7 @@ export const rooms: Translation = {
   'rooms.fill': 'Preencher',
   'rooms.door': 'Porta',
   'rooms.rectangle': 'Retângulo',
+  'rooms.circle': 'Círculo',
   'rooms.points': 'Pontos',
   'rooms.lasso': 'Laço',
   'rooms.brush': 'Pincel',
@@ -18,6 +19,7 @@ export const rooms: Translation = {
   'rooms.carveTip': 'Escave uma sala na rocha. Segure Alt para preencher',
   'rooms.fillTip': 'Preencha de volta com rocha. Segure Alt para escavar',
   'rooms.rectangleTip': 'Segure Shift para encaixar na grade',
+  'rooms.circleTip': 'Círculo, arrastado a partir do centro: uma torre redonda. Segure Shift para encaixar o centro e a borda na grade',
   'rooms.pointsTip': 'Clique nos cantos e de novo no primeiro para fechar. Shift encaixa na grade',
   'rooms.doorHint': 'Arraste através de uma abertura. Segure Alt para uma porta secreta',
 };

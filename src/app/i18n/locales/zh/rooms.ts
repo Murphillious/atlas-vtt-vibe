@@ -5,6 +5,7 @@ export const rooms: Translation = {
   'rooms.fill': '填回',
   'rooms.door': '门',
   'rooms.rectangle': '矩形',
+  'rooms.circle': '圆形',
   'rooms.points': '逐点',
   'rooms.lasso': '套索',
   'rooms.brush': '画笔',
@@ -18,6 +19,7 @@ export const rooms: Translation = {
   'rooms.carveTip': '从岩石中挖出房间。按住 Alt 改为填回',
   'rooms.fillTip': '把岩石填回去。按住 Alt 改为挖掘',
   'rooms.rectangleTip': '按住 Shift 吸附到网格',
+  'rooms.circleTip': '圆形，从圆心向外拖动：圆塔。按住 Shift 让圆心和边缘吸附到网格',
   'rooms.pointsTip': '点击各个角，再点第一个闭合。Shift 吸附到网格',
   'rooms.doorHint': '拖过一个开口。按住 Alt 做成密门',
 };

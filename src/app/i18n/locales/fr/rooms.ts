@@ -5,6 +5,7 @@ export const rooms: Translation = {
   'rooms.fill': 'Combler',
   'rooms.door': 'Porte',
   'rooms.rectangle': 'Rectangle',
+  'rooms.circle': 'Cercle',
   'rooms.points': 'Points',
   'rooms.lasso': 'Lasso',
   'rooms.brush': 'Pinceau',
@@ -18,6 +19,7 @@ export const rooms: Translation = {
   'rooms.carveTip': 'Creuser une salle dans la roche. Maintenez Alt pour combler',
   'rooms.fillTip': 'Combler avec de la roche. Maintenez Alt pour creuser',
   'rooms.rectangleTip': 'Maintenez Shift pour aimanter à la grille',
+  'rooms.circleTip': 'Cercle, tracé depuis son centre : une tour ronde. Maintenez Shift pour aimanter son centre et son bord à la grille',
   'rooms.pointsTip': 'Cliquez les coins, puis de nouveau le premier pour fermer. Shift aimante à la grille',
   'rooms.doorHint': 'Faites glisser à travers une ouverture. Maintenez Alt pour une porte secrète',
 };

@@ -5,6 +5,7 @@ export const rooms: Translation = {
   'rooms.fill': 'Заполнить',
   'rooms.door': 'Дверь',
   'rooms.rectangle': 'Прямоугольник',
+  'rooms.circle': 'Круг',
   'rooms.points': 'По точкам',
   'rooms.lasso': 'Лассо',
   'rooms.brush': 'Кисть',
@@ -18,6 +19,7 @@ export const rooms: Translation = {
   'rooms.carveTip': 'Вырежьте комнату в скале. Удерживайте Alt, чтобы заполнять',
   'rooms.fillTip': 'Заполните скалу обратно. Удерживайте Alt, чтобы вырезать',
   'rooms.rectangleTip': 'Удерживайте Shift для привязки к сетке',
+  'rooms.circleTip': 'Круг, растягивается от центра: круглая башня. Удерживайте Shift, чтобы привязать центр и край к сетке',
   'rooms.pointsTip': 'Щёлкайте углы, затем снова первый, чтобы замкнуть. Shift привязывает к сетке',
   'rooms.doorHint': 'Проведите поперёк проёма. Удерживайте Alt для потайной двери',
 };

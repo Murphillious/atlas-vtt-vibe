@@ -6,6 +6,7 @@ export const rooms = {
   'rooms.fill': 'Fill in',
   'rooms.door': 'Door',
   'rooms.rectangle': 'Rectangle',
+  'rooms.circle': 'Circle',
   'rooms.points': 'Points',
   'rooms.lasso': 'Lasso',
   'rooms.brush': 'Brush',
@@ -19,6 +20,7 @@ export const rooms = {
   'rooms.carveTip': 'Carve a room out of the rock. Hold Alt to fill in',
   'rooms.fillTip': 'Fill rock back in. Hold Alt to carve',
   'rooms.rectangleTip': 'Hold Shift to snap to the grid',
+  'rooms.circleTip': 'Circle, dragged from its centre: a round tower. Hold Shift to snap its centre and edge to the grid',
   'rooms.pointsTip': 'Click corners, then the first again to close. Shift snaps to the grid',
   'rooms.doorHint': 'Drag across an opening. Hold Alt for a secret door',
 } as const satisfies Record<string, Message>;

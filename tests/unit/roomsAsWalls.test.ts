@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Graphics, type EventSystem } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import { levelObjects } from '../../src/app/levels/levelObjects';
+import { circleOutline, circleSides } from '../../src/app/lighting/roomCircle';
 import { sealedWalls } from '../../src/app/lighting/sealWalls';
 import { shapeContains } from '../../src/app/lighting/shapeContains';
 import { wallSpaces } from '../../src/app/lighting/wallSpaces';
@@ -29,7 +30,7 @@ afterEach(() => {
 type P = { x: number; y: number };
 
 /** The rooms mode on a map, drawing rectangles as the pointer would. */
-function setup(walls: readonly WallInput[] = []): { store: ViewAtlasStore; rect: (from: P, to: P, tool?: Partial<RoomToolOptions>, alt?: boolean) => void } {
+function setup(walls: readonly WallInput[] = []): { store: ViewAtlasStore; rect: (from: P, to: P, tool?: Partial<RoomToolOptions>, alt?: boolean) => void; editor: RoomEditor } {
   const restoreGraphics = stubJsdomGraphics();
   const canvas = document.createElement('canvas');
   const viewport = new Viewport({ screenWidth: 800, screenHeight: 600, events: { domElement: canvas } as unknown as EventSystem });
@@ -53,7 +54,7 @@ function setup(walls: readonly WallInput[] = []): { store: ViewAtlasStore; rect:
     editor.pointerMove(to, { altKey: alt });
     editor.pointerUp();
   };
-  return { store, rect };
+  return { store, rect, editor };
 }
 
 const walls = (store: ViewAtlasStore): WallSegment[] => Object.values(store.getState().objects.walls);
@@ -345,5 +346,71 @@ describe('an edit of the walls', () => {
     const { store } = setup();
     expect(wallWrites(store, () => expect(store.getState().editWalls([], [])).toEqual([]))).toBe(0);
     expect(store.temporal.getState().pastStates).toHaveLength(0);
+  });
+});
+
+describe('a circle carved with the rooms mode', () => {
+  const circle = { shape: 'circle' } as const;
+
+  it('is a round tower: a closed ring of walls on the circle, in one chain and one undo step', () => {
+    const { store, rect } = setup();
+    rect({ x: 500, y: 500 }, { x: 700, y: 500 }, circle);
+    const tower = walls(store);
+    expect(tower.length).toBe(circleSides(200));
+    expect(new Set(tower.map((wall) => wall.chainId)).size).toBe(1);
+    // Every wall end lies on the circle, to the eighth of a pixel walls are kept in.
+    for (const { p1, p2 } of tower) for (const p of [p1, p2]) expect(Math.abs(Math.hypot(p.x - 500, p.y - 500) - 200)).toBeLessThan(0.2);
+    expect(rooms(store)).toBe(1);
+    expect(sees(store, { x: 500, y: 500 }, { x: 650, y: 600 })).toBe(true);
+    for (let turn = 0; turn < 360; turn += 7) {
+      const angle = (turn * Math.PI) / 180;
+      expect(sees(store, { x: 500, y: 500 }, { x: 500 + 260 * Math.cos(angle), y: 500 + 260 * Math.sin(angle) })).toBe(false);
+    }
+    store.temporal.getState().undo();
+    expect(walls(store)).toEqual([]);
+    expect(store.temporal.getState().pastStates).toHaveLength(0);
+  });
+
+  it('opens into the room it reaches, and fills back in', () => {
+    const { store, rect } = setup();
+    rect({ x: 100, y: 400 }, { x: 400, y: 600 });
+    rect({ x: 500, y: 500 }, { x: 650, y: 500 }, circle);
+    expect(rooms(store)).toBe(1);
+    expect(sees(store, { x: 200, y: 500 }, { x: 600, y: 500 })).toBe(true);
+    // A larger circle over it takes the tower away whole, and walls the room off where it cut in.
+    rect({ x: 500, y: 500 }, { x: 670, y: 500 }, { ...circle, action: 'fill' });
+    expect(sees(store, { x: 200, y: 500 }, { x: 600, y: 500 })).toBe(false);
+    expect(rooms(store)).toBe(1);
+    expect(walls(store).every(({ p1, p2 }) => Math.max(p1.x, p2.x) <= 400.5)).toBe(true);
+  });
+
+  it('is nothing when only clicked, or dropped with Escape', () => {
+    const { store, rect, editor } = setup();
+    rect({ x: 500, y: 500 }, { x: 501, y: 500 }, circle);
+    expect(walls(store)).toEqual([]);
+    store.getState().setRoomTool({ action: 'carve', shape: 'circle' });
+    editor.pointerDown({ x: 500, y: 500 }, { altKey: false });
+    editor.pointerMove({ x: 700, y: 500 }, { altKey: false });
+    expect(editor.busy).toBe(true);
+    expect(editor.handleEscape()).toBe(true);
+    editor.pointerUp();
+    expect(walls(store)).toEqual([]);
+    expect(editor.busy).toBe(false);
+  });
+});
+
+describe('the outline of a circle', () => {
+  it('has more sides the larger it is, within its bounds, and keeps every side within a pixel of the circle', () => {
+    expect(circleOutline({ x: 0, y: 0 }, 0)).toEqual([]);
+    expect(circleOutline({ x: 0, y: 0 }, Number.NaN)).toEqual([]);
+    expect(circleSides(5)).toBe(16);
+    expect(circleSides(1e6)).toBe(96);
+    for (const radius of [35, 70, 140, 350, 700]) {
+      const sides = circleSides(radius);
+      expect(sides % 4).toBe(0);
+      expect(circleOutline({ x: 10, y: 20 }, radius)).toHaveLength(sides);
+      expect(radius * (1 - Math.cos(Math.PI / sides))).toBeLessThanOrEqual(1);
+    }
+    expect(circleSides(700)).toBeGreaterThan(circleSides(70));
   });
 });

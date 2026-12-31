@@ -4,6 +4,7 @@ import type { TokenPerception } from '../../../vision/tokenPerception';
 import { HIDDEN_TOKEN_ALPHA } from '../../playerSafeFrame';
 import type { MovingPictures } from '../../token-renderer/look/movingPictures';
 import { TokenLookDrawing } from '../../token-renderer/look/TokenLookDrawing';
+import { warmSceneDepth } from '../../token-renderer/look/depth/sceneLights';
 import { lookSource } from '../../../tokenLooks/lookSource';
 import { sharedFootprint } from '../../../tokenLooks/companionLook';
 import { getTokenRingOuterDiameter, tokenArtBox } from '../../token-renderer/tokenRingMetrics';
@@ -102,6 +103,7 @@ export class BelowTokens {
     this.tokens = tokens;
     this.cellSize = cellSize;
     this.ringScale = ringScale;
+    warmSceneDepth(this.view, Object.values(tokens));
     for (const [id, shown] of this.shown) {
       if (!tokens[id]) this.remove(id, shown);
     }

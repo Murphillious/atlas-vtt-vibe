@@ -153,7 +153,7 @@ export class WallEditor {
     }
   }
 
-  /** A wall end clicked in place starts a chain there, joined to it; pressed and dragged, it moved. */
+  /** A wall end clicked in place starts a chain there, joined to it; pressed and dragged, it moved, as do selected walls pressed and dragged. */
   pointerUp(): void {
     this.pressBeganChain = false;
     const clicked = this.walls.handlePointerUp();
@@ -190,7 +190,9 @@ export class WallEditor {
     if (!this.shown) return 'default';
     if (this.doors.active || this.drawingChain) return 'crosshair';
     if (this.renderer.hitTestVertices(point.x, point.y)) return 'grab';
-    return this.renderer.hitTestWalls(point.x, point.y) ? 'pointer' : 'crosshair';
+    const wallId = this.renderer.hitTestWalls(point.x, point.y);
+    if (wallId && this.walls.selects(wallId)) return 'move';
+    return wallId ? 'pointer' : 'crosshair';
   }
 
   /** A wall, a door or a wall's end lies at the point, or a door is being placed: a press there is the editor's in any mode of the tool. */
@@ -198,7 +200,7 @@ export class WallEditor {
     return this.shown && (this.doors.active || this.renderer.hitTestVertices(point.x, point.y) !== null || this.renderer.hitTestWalls(point.x, point.y) !== null);
   }
 
-  /** A wall's end is held or a door is being placed: the pointer's moves are the editor's. */
+  /** A wall's end or the selected walls are held, or a door is being placed: the pointer's moves are the editor's. */
   get busy(): boolean {
     return this.shown && (this.walls.isDragging() || this.doors.active);
   }

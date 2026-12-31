@@ -1,6 +1,7 @@
 import type { StoreApi } from 'zustand';
 import type { ViewAtlasState } from '../../storeFactory';
 import { abandonHistoryTransaction, beginHistoryTransaction, endHistoryTransaction, runHistoryTransaction } from '../../stores/history';
+import { WallMove } from './WallMove';
 import type { WallRenderer } from './WallRenderer';
 import type { Point } from '../../types/visionTypes';
 import type { WallSegment, WallType } from '../../types/wallTypes';
@@ -27,8 +28,8 @@ interface JointDrag {
 }
 
 /**
- * Handles wall interaction: multi-selection, joint dragging, door toggling, bulk type changes
- * and deletion. Lights join the selection through `selectLight` (their markers take the pointer
+ * Handles wall interaction: multi-selection, joint dragging, moving the selected walls as a whole
+ * (`WallMove`), door toggling, bulk type changes and deletion. Lights join the selection through `selectLight` (their markers take the pointer
  * themselves, see `LightInteraction`). The store's `selectedIds` is the one record of selected
  * lights, which the clipboard, Delete and the light popover read with every tool.
  *
@@ -39,6 +40,7 @@ export class WallInteraction {
   private store: StoreApi<ViewAtlasState>;
   private wallRenderer: WallRenderer;
   private drag: JointDrag | null = null;
+  private readonly move: WallMove;
   private selectedWallIds: Set<string> = new Set();
   /** The selected lights the markers show, so a change of the selection that leaves them as they are redraws nothing. */
   private shownLightIds: string[] = [];
@@ -48,6 +50,7 @@ export class WallInteraction {
   constructor(store: StoreApi<ViewAtlasState>, wallRenderer: WallRenderer, private readonly onLightSelection: (lightIds: string[]) => void = () => undefined) {
     this.store = store;
     this.wallRenderer = wallRenderer;
+    this.move = new WallMove(store, () => wallRenderer.zoom);
     this.unsubscribe = store.subscribe((state, previous) => {
       if (state.selectedIds !== previous.selectedIds) this.showLights();
     });
@@ -55,7 +58,6 @@ export class WallInteraction {
 
   /** Handle pointer down. Returns true if something was hit. */
   handlePointerDown(worldX: number, worldY: number, addToSelection: boolean = false): boolean {
-    // 1. Check vertex handles first (for dragging)
     const vertexHit = this.wallRenderer.hitTestVertices(worldX, worldY);
     if (vertexHit) {
       this.selectWallChain(vertexHit.wallId, addToSelection);
@@ -63,29 +65,22 @@ export class WallInteraction {
       return true;
     }
 
-    // 2. Check walls
     const wallId = this.wallRenderer.hitTestWalls(worldX, worldY);
     if (wallId) {
       this.selectWallChain(wallId, addToSelection);
-      // Toggle door on plain click (not multi-select)
-      if (!addToSelection) {
-        const wall = levelObjects(this.store.getState()).walls[wallId];
-        if (wall && (wall.type === 'door' || wall.type === 'secret-door')) {
-          this.store.getState().toggleDoor(wallId);
-        }
-      }
+      const wall = levelObjects(this.store.getState()).walls[wallId];
+      // A plain click on a door opens or closes it; any other pressed wall that is selected can be dragged, with the rest of the selection.
+      if (!addToSelection && wall && (wall.type === 'door' || wall.type === 'secret-door')) this.store.getState().toggleDoor(wallId);
+      else if (this.selectedWallIds.has(wallId)) this.move.hold([...this.selectedWallIds], { x: worldX, y: worldY });
       return true;
     }
-
-    // Clicked on nothing — clear unless adding to selection
-    if (!addToSelection) {
-      this.clearSelection();
-    }
+    if (!addToSelection) this.clearSelection();
     return false;
   }
 
-  /** A held joint follows the pointer once it has left the click's reach, landing on a wall end close by unless `free` (Alt). */
+  /** A held joint, or the held walls, follow the pointer once it has left the click's reach, landing on a wall end close by unless `free` (Alt). */
   handlePointerMove(worldX: number, worldY: number, free: boolean = false): void {
+    this.move.to({ x: worldX, y: worldY }, free);
     const drag = this.drag;
     if (!drag) return;
     const zoom = this.wallRenderer.zoom;
@@ -111,6 +106,7 @@ export class WallInteraction {
 
   /** The press that holds a joint is lost: the joint goes back where it was taken from, and no undo step is left. */
   cancelDrag(): void {
+    this.move.cancel();
     const drag = this.drag;
     this.drag = null;
     if (!drag?.moved) return;
@@ -120,12 +116,11 @@ export class WallInteraction {
   }
 
   private endDrag(): void {
+    this.move.end();
     const drag = this.drag;
     this.drag = null;
     if (drag?.moved) endHistoryTransaction(this.store);
   }
-
-  // ─── Bulk Operations ─────────────────────────────────────────────────
 
   /** Delete all selected walls and lights. */
   deleteSelected(): void {
@@ -173,8 +168,6 @@ export class WallInteraction {
     this.wallRenderer.forceRedraw();
   }
 
-  // ─── Getters ──────────────────────────────────────────────────────
-
   getSelectedWallIds(): string[] {
     this.keepShownSelection();
     return Array.from(this.selectedWallIds);
@@ -185,12 +178,15 @@ export class WallInteraction {
     return this.selectedWallIds.size > 0 || this.selectedLightIds().length > 0;
   }
 
-  /** A joint is held by the pointer, moved or not yet. */
+  /** A joint or the selected walls are held by the pointer, moved or not yet. */
   isDragging(): boolean {
-    return this.drag !== null;
+    return this.drag !== null || this.move.active;
   }
 
-  // ─── Selection Logic ─────────────────────────────────────────────────
+  /** The wall is selected: pressed and dragged, it moves with the selection. */
+  selects(wallId: string): boolean {
+    return this.selectedWallIds.has(wallId);
+  }
 
   /**
    * Select a wall chain: the walls drawn with this one that still reach it end to end (`connectedChain`).

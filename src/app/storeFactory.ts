@@ -67,7 +67,7 @@ import { clearedScene, initialBranches, loadedBranches, savedBranches, UNDO_DEPT
 import { levelsCarriedWithGrid, type CarriedLevels, type GridCarryScene } from './levels/levelGridCarry';
 
 // Individual store state interface (same as AtlasState but isolated)
-export interface ViewAtlasState extends ViewState, UIActions {
+export interface ViewAtlasState extends ViewState, UIActions, SceneObjectsSlice {
   setMapPath: (path: string | null) => void;
   setPersistenceEnabled: (enabled: boolean) => void;
   setMapLoaded: (loaded: boolean) => void;
@@ -150,12 +150,6 @@ export interface ViewAtlasState extends ViewState, UIActions {
   /** Sets the explored memory of `level` (unset: the level the view shows; null: the first); a level the scene no longer has keeps none. */
   setExploredMask: (dataUrl: string | null, level?: string | null) => void;
   setExploredEdits: (count: number) => void;
-
-  // Scene objects of every kind (from sceneObjectsSlice.ts)
-  addObject: SceneObjectsSlice['addObject'];
-  patchObject: SceneObjectsSlice['patchObject'];
-  removeObjects: SceneObjectsSlice['removeObjects'];
-  editWalls: SceneObjectsSlice['editWalls'];
 
   toggleDoor: (id: string) => void;
   /** Locks a door, closing it, or unlocks it; a locked door does not open (`toggleDoor`). */

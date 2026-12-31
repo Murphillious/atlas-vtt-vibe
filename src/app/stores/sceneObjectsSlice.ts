@@ -5,6 +5,7 @@
  * their own (limits, labels, stacking order); they change and go through these.
  */
 
+import type { Point } from '../types/visionTypes';
 import type { WallInput } from '../types/wallTypes';
 import { dropCombatantsWithoutToken, fightWithoutTokens, type TrackerState } from './combatantTokens';
 import type { FightBinding } from './initiativeFightStart';
@@ -27,6 +28,8 @@ export interface SceneObjectsSlice {
   removeObjects: (ids: readonly string[]) => void;
   /** Takes walls away and adds others in one write, so whatever follows the walls works them out once; returns the ids of the added ones. */
   editWalls: (remove: readonly string[], add: readonly WallInput[]) => string[];
+  /** Puts walls where `places` say, all in one write: walls moved together are worked out once. */
+  placeWalls: (places: ReadonlyArray<{ id: string; p1: Point; p2: Point }>) => void;
 }
 
 type SceneObjectsState = ObjectsDraft & TrackerState;
@@ -62,6 +65,13 @@ export function createSceneObjectsActions(set: ImmerSet, get: () => SceneObjects
         for (const data of add) ids.push(addObjectIn(draft, 'walls', data));
       });
       return ids;
+    },
+
+    placeWalls: (places) => {
+      if (places.length === 0) return;
+      set((draft) => {
+        for (const { id, p1, p2 } of places) patchObjectIn(draft, 'walls', id, { p1, p2 });
+      });
     },
   };
 }

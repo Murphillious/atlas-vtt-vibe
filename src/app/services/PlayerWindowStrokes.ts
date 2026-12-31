@@ -1,3 +1,4 @@
+import { squared } from '../annotations/shapeOutlines';
 import { annotationRoom } from '../annotations/annotationList';
 import { drawCell } from '../annotations/drawSizes';
 import type { LiveDrawing } from '../annotations/madeDrawing';
@@ -30,10 +31,11 @@ interface Stroke {
   raw: Point;
 }
 
-/** The points a stroke's drawing is made of: a pen's line to where the pointer was, any other shape's two ends. */
+/** The points a stroke's drawing is made of: a pen's line to where the pointer was, any other shape's two ends. An ellipse is a circle here: on the glass nobody holds the key that makes it one. */
 function spanOf(stroke: Stroke): Point[] {
   const first = stroke.points[0];
-  return stroke.shape === 'pen' || !first ? [...stroke.points, stroke.raw] : [first, stroke.raw];
+  if (stroke.shape === 'pen' || !first) return [...stroke.points, stroke.raw];
+  return [first, stroke.shape === 'ellipse' ? squared(first, stroke.raw) : stroke.raw];
 }
 
 /**

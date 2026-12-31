@@ -23,6 +23,14 @@ export interface TablePointerInputs {
   shape?(): DrawShapeMode;
   /** What a press takes away at a world point, within `reach` world pixels, in place of drawing; null or absent while presses draw. */
   eraser?(): ((at: Point, reach: number) => void) | null;
+  /** What a press takes hold of at a world point, within `reach` world pixels, to drag it in place of drawing; null or absent while presses draw. */
+  mover?(): ((at: Point, reach: number) => TableGrab | null) | null;
+}
+
+/** What a pointer drags: it follows the pointer, and is let go where it lies (`kept`) or put back. */
+export interface TableGrab {
+  to(at: Point): void;
+  end(kept: boolean): void;
 }
 
 /** A pin players are shown, as a tap on it names it. */
@@ -37,9 +45,11 @@ const ERASE_REACH = 14;
 /** How far from a pin a fingertip may come down and still mean it, in pixels of the glass. */
 const PIN_REACH = 24;
 
-/** What a pointer holds: a line or a pin it came down on, from where, and whether it has left that place yet. */
+/** What a pointer holds: a line, a pin or a thing to drag that it came down on, from where, and whether it has left that place yet. */
 interface Held {
-  readonly kind: 'line' | 'pin' | 'erase';
+  readonly kind: 'line' | 'pin' | 'erase' | 'grab';
+  /** What the pointer drags (`kind` grab). */
+  readonly grab?: TableGrab;
   /** What the pointer takes away where it goes (`kind` erase). */
   readonly erase?: (at: Point, reach: number) => void;
   /** The pin it came down on (`kind` pin). */
@@ -81,9 +91,16 @@ export class TablePointers {
     if (!drawsOnly && this.inputs.takesToken?.(at) === true) return false;
     let kind: Held['kind'];
     const erase = this.inputs.eraser?.() ?? null;
+    const mover = this.inputs.mover?.() ?? null;
+    let grab: TableGrab | null = null;
     const pin = drawsOnly ? null : source.playerPinAt?.(at.x, at.y, PIN_REACH * glass) ?? null;
     if (pin !== null) {
       kind = 'pin';
+    } else if (mover !== null) {
+      // Move draws nothing: a press beside every line does nothing at all
+      grab = mover(at, ERASE_REACH * glass);
+      if (grab === null) return false;
+      kind = 'grab';
     } else if (erase !== null) {
       erase(at, ERASE_REACH * glass);
       kind = 'erase';
@@ -92,7 +109,7 @@ export class TablePointers {
       if (!this.inputs.drawing() || this.strokes?.press(pointer, at, this.inputs.look(), STEADY_SLACK * glass, this.inputs.shape?.()) !== true) return false;
       kind = 'line';
     }
-    this.held.set(pointer, { kind, source, pressed: at, glass, dragging: false, ...(pin !== null && { pin }), ...(kind === 'erase' && erase !== null && { erase }) });
+    this.held.set(pointer, { kind, source, pressed: at, glass, dragging: false, ...(pin !== null && { pin }), ...(kind === 'erase' && erase !== null && { erase }), ...(grab !== null && { grab }) });
     return true;
   }
 
@@ -111,6 +128,7 @@ export class TablePointers {
     held.dragging ||= places.some((place) => movedPast(onGlass(held.pressed), onGlass(place), slop));
     if (!held.dragging) return;
     if (held.kind === 'line') this.strokes?.move(pointer, places);
+    else if (held.kind === 'grab') held.grab?.to(last);
   }
 
   /**
@@ -123,6 +141,10 @@ export class TablePointers {
     this.held.delete(pointer);
     const kept = at !== null && held.dragging && this.inputs.source() === held.source;
     if (held.kind === 'erase') return null;
+    if (held.kind === 'grab') {
+      held.grab?.end(kept);
+      return null;
+    }
     if (held.kind === 'pin') return at !== null && !held.dragging && this.inputs.source() === held.source ? held.pin ?? null : null;
     if (kept) this.strokes?.release(pointer);
     else this.strokes?.cancel(pointer);

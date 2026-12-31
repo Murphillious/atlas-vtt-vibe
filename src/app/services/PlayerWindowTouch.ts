@@ -1,4 +1,5 @@
 import type { DrawLook, DrawShapeMode } from '../online/protocol/draw';
+import type { TableGrab } from './TablePointers';
 import type { PlayerFrame } from '../types/playerFrame';
 import { followPointer, type PointerFollow } from '../utils/pointerDrag';
 import type { PlayerFrameSource } from './PlayerFrameMirror';
@@ -32,6 +33,8 @@ export interface PlayerWindowTouchInputs {
   shape?(): DrawShapeMode;
   /** What a press takes away in place of drawing; null or absent while presses draw. */
   eraser?(): ((at: { x: number; y: number }, reach: number) => void) | null;
+  /** What a press takes hold of to drag in place of drawing; null or absent while presses draw. */
+  mover?(): ((at: { x: number; y: number }, reach: number) => TableGrab | null) | null;
 }
 
 /** A place in the window, as pointer events name it. */
@@ -70,6 +73,7 @@ export class PlayerWindowTouch {
       drawsOnly: () => inputs.drawsOnly?.() === true,
       shape: () => inputs.shape?.() ?? 'pen',
       eraser: () => inputs.eraser?.() ?? null,
+      mover: () => inputs.mover?.() ?? null,
       takesToken: (at) => inputs.takesToken?.(at) === true,
     });
     this.body = canvas.ownerDocument.body;

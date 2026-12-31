@@ -7,12 +7,12 @@ const MARK_PENS = ['wall', 'rock', 'opening', 'door'] as const satisfies readonl
 /** The page speaks English, as the rest of it does: it runs in a browser that has none of Atlas, its languages included. */
 const PEN_NAMES: Readonly<Record<(typeof MARK_PENS)[number], string>> = { wall: 'Walls', rock: 'Rocks', opening: 'Opening', door: 'Door' };
 const BRUSH_NAMES: Readonly<Record<SketchBrush, string>> = { foliage: 'Foliage', water: 'Water', river: 'River', stream: 'Stream', road: 'Road', path: 'Footpath', footBridge: 'Foot bridge', woodBridge: 'Wood bridge', stoneBridge: 'Stone bridge', pillar: 'Pillar', statue: 'Statue', fountain: 'Fountain', well: 'Well', campfire: 'Fire pit', stalagmites: 'Stalagmites', crystals: 'Crystals', mushrooms: 'Mushrooms', dais: 'Raised ground', platform: 'Stone platform', island: 'Island', pit: 'Earthen pit', stonePit: 'Stone pit', darkPit: 'Dark pit', hole: 'Drop-off', stoneSteps: 'Stone steps', woodSteps: 'Wood steps', earthSteps: 'Earth steps' };
-const TOOL_NAMES: Readonly<Record<SketchTool, string>> = { free: 'Draw by hand', line: 'Straight line', square: 'Square', cells: 'Paint squares', eraser: 'Eraser' };
+const TOOL_NAMES: Readonly<Record<SketchTool, string>> = { free: 'Draw by hand', line: 'Straight line', square: 'Square', circle: 'Circle', cells: 'Paint squares', move: 'Move a line or shape', eraser: 'Eraser' };
 
 /** The icons the GM's sketch bar shows for the same things. */
 const PEN_ICONS: Readonly<Record<(typeof MARK_PENS)[number], SketchIconName>> = { wall: 'brick-wall', rock: 'mountain', opening: 'door-open', door: 'door-closed' };
 const BRUSH_ICONS: Readonly<Record<SketchBrush, SketchIconName>> = { foliage: 'trees', water: 'waves-horizontal', river: 'waves-vertical', stream: 'spline', road: 'route', path: 'footprints', footBridge: 'fence', woodBridge: 'bridge', stoneBridge: 'square-equal', pillar: 'cylinder', statue: 'landmark', fountain: 'droplets', well: 'circle-dot', campfire: 'flame', stalagmites: 'triangle', crystals: 'gem', mushrooms: 'sprout', dais: 'chevrons-up', platform: 'layers', island: 'tree-palm', pit: 'chevrons-down', stonePit: 'square-arrow-down', darkPit: 'circle-arrow-down', hole: 'circle-dashed', stoneSteps: 'chart-no-axes-column-increasing', woodSteps: 'logs', earthSteps: 'signal' };
-const TOOL_ICONS: Readonly<Record<SketchTool, SketchIconName>> = { free: 'pencil', line: 'slash', square: 'square', cells: 'grid-2x2', eraser: 'eraser' };
+const TOOL_ICONS: Readonly<Record<SketchTool, SketchIconName>> = { free: 'pencil', line: 'slash', square: 'square', circle: 'circle', cells: 'grid-2x2', move: 'move', eraser: 'eraser' };
 
 /** How long Discard waits for its second tap, which alone throws the sketch away. */
 const DISCARD_ARMED_MS = 3000;
@@ -36,7 +36,10 @@ export function sketchControlsHtml(): string {
     tool('free'),
     tool('line'),
     tool('square'),
+    tool('circle'),
     tool('cells'),
+    tool('move'),
+    trayButton('whole', 'scissors', 'Eraser rubs out only what it touches', 'aria-pressed="false"'),
     trayButton('undo', 'undo-2', 'Undo last line'),
     trayButton('descend', 'arrow-up-down', 'Steps lead down', 'aria-pressed="false"'),
     trayButton('turn', 'rotate-cw', 'Steps wider than long', 'aria-pressed="false"'),
@@ -93,7 +96,7 @@ export const SKETCH_CONTROLS_CSS = `
  * Self-contained: `tablePageHtml` writes this function's own text into the page, so it names
  * nothing outside itself but what it is handed and the browser.
  */
-export function tableSketchControls(tell: (note: object) => void): (note: { on?: boolean; grid?: number; pen?: string; brush?: string; tool?: string; descend?: boolean; across?: boolean; busy?: boolean; preview?: boolean; sheet?: boolean }) => void {
+export function tableSketchControls(tell: (note: object) => void): (note: { on?: boolean; grid?: number; pen?: string; brush?: string; tool?: string; whole?: boolean; descend?: boolean; across?: boolean; busy?: boolean; preview?: boolean; sheet?: boolean }) => void {
   const bar = document.querySelector<HTMLElement>('#sketch');
   const buttons = bar ? [...bar.querySelectorAll<HTMLButtonElement>('button')] : [];
   const sets = bar ? [...bar.querySelectorAll<HTMLElement>('.set')] : [];
@@ -103,6 +106,8 @@ export function tableSketchControls(tell: (note: object) => void): (note: { on?:
   // What the page alone knows: the way to draw the eraser took the place of, which the mark's button takes up again
   let shape = 'free';
   let erasing = false;
+  // Move draws nothing either: the mark's button takes the way to draw up again from it too
+  let idle = false;
   const openMarks = (open: boolean): void => {
     if (marks) marks.hidden = !open;
     inHand?.setAttribute('aria-expanded', String(open));
@@ -114,7 +119,7 @@ export function tableSketchControls(tell: (note: object) => void): (note: { on?:
       if (act === 'hide' || act === 'show') return bar?.classList.toggle('away', act === 'hide');
       if (act === 'marks') {
         openMarks(marks?.hidden === true);
-        if (erasing) tell({ t: 'sketch', do: 'tool', value: shape });
+        if (idle) tell({ t: 'sketch', do: 'tool', value: shape });
         return;
       }
       openMarks(false);
@@ -133,7 +138,8 @@ export function tableSketchControls(tell: (note: object) => void): (note: { on?:
     if (note.on !== true) bar.classList.remove('away');
     if (note.on !== true || note.preview === true || note.busy === true) openMarks(false);
     erasing = note.tool === 'eraser';
-    if (!erasing && note.tool !== undefined) shape = note.tool;
+    idle = erasing || note.tool === 'move';
+    if (!idle && note.tool !== undefined) shape = note.tool;
     for (const set of sets) set.hidden = set.dataset.set === 'kept' && note.preview !== true;
     if (squares) {
       squares.textContent = `${note.grid ?? 1}″`;
@@ -152,10 +158,13 @@ export function tableSketchControls(tell: (note: object) => void): (note: { on?:
           ink.style.background = button.dataset.ink ?? '';
         }
       }
-      else if (act === 'marks') button.setAttribute('aria-pressed', String(!erasing));
-      else if (act === 'tool') button.setAttribute('aria-pressed', String(value === (value === 'eraser' ? note.tool : shape)));
+      else if (act === 'marks') button.setAttribute('aria-pressed', String(!idle));
+      else if (act === 'tool') button.setAttribute('aria-pressed', String(value === (value === 'eraser' || value === 'move' ? note.tool : shape)));
+      else if (act === 'whole') button.setAttribute('aria-pressed', String(note.whole === false));
       else if (act === 'descend') button.setAttribute('aria-pressed', String(note.descend === true));
       else if (act === 'turn') button.setAttribute('aria-pressed', String(note.across === true));
+      // The eraser's switch stands with the eraser
+      if (act === 'whole') button.hidden = !erasing;
       // The steps' switches are for the steps' brushes only
       if (act === 'descend' || act === 'turn') button.hidden = !(note.pen === 'brush' && /Steps$/.test(note.brush ?? ''));
       else if (act === 'cancel' && note.on !== true) button.classList.remove('armed');

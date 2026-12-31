@@ -105,6 +105,25 @@ describe('the battlemap sketch\'s tray on the table\'s page', () => {
     expect(told).toEqual([{ t: 'sketch', do: 'cancel' }]);
   });
 
+  it('shows Move as the tool in hand, gives the way to draw back from it, and offers the eraser\'s switch with the eraser alone', () => {
+    const told: object[] = [];
+    const draw = tableSketchControls((note) => told.push(note));
+    draw({ on: true, pen: 'wall', brush: 'foliage', tool: 'circle', busy: false });
+    expect(pressed('tool:circle', 'tool:move', 'marks')).toEqual(['true', 'false', 'true']);
+    expect(button('whole').hidden).toBe(true);
+    draw({ on: true, pen: 'wall', brush: 'foliage', tool: 'move', busy: false });
+    expect(pressed('tool:circle', 'tool:move', 'marks')).toEqual(['true', 'true', 'false']);
+    button('marks').click();
+    expect(told).toEqual([{ t: 'sketch', do: 'tool', value: 'circle' }]);
+    draw({ on: true, pen: 'wall', brush: 'foliage', tool: 'eraser', whole: true, busy: false });
+    expect(button('whole').hidden).toBe(false);
+    expect(pressed('whole')).toEqual(['false']);
+    button('whole').click();
+    expect(told[1]).toEqual({ t: 'sketch', do: 'whole' });
+    draw({ on: true, pen: 'wall', brush: 'foliage', tool: 'eraser', whole: false, busy: false });
+    expect(pressed('whole')).toEqual(['true']);
+  });
+
   it('keeps the drawing tools while the map of the sketch is shown, with back and keep beside them and no discard or square size', () => {
     const told: object[] = [];
     const draw = tableSketchControls((note) => told.push(note));

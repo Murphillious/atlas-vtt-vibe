@@ -43,7 +43,7 @@ import { isDesktopApp } from '../platform/desktopOnly';
 import { PlayerWindowPencil } from './PlayerWindowPencil';
 import type { PencilState, PicturePoint } from '../tableStream/streamProtocol';
 import { PlayerWindowTouch } from './PlayerWindowTouch';
-import { tableSketchEraser, tableSketchLook, tableSketchShape } from '../battlemapSketch/sketchOnTable';
+import { tableSketchLook, tableSketchPresses } from '../battlemapSketch/sketchOnTable';
 import type { TappedPin } from './TablePointers';
 import { PLAYER_WINDOW_CLASS } from '../ui/playerWindowMark';
 
@@ -684,8 +684,7 @@ export class PlayerWindowService {
         enabled: () => tableSketchLook(this.app) !== null || this.canDrawOnTable(),
         takesToken: (at) => this.streamFingers.takesToken(at),
         drawsOnly: () => tableSketchLook(this.app) !== null,
-        shape: () => tableSketchShape(this.app),
-        eraser: () => tableSketchEraser(this.app),
+        ...tableSketchPresses(this.app),
         source: () => this.streamSource,
         frame: (source) => (source.store ? this.liveFrameOf(source.store) : null),
         turnDegrees: () => this.tableTv()?.rotation ?? 0,

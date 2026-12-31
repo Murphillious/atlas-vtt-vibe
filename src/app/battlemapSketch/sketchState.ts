@@ -22,6 +22,8 @@ export interface RunningSketch {
   readonly brush: SketchBrush;
   /** How a press draws in that pen's ink, or that it erases. */
   readonly tool: SketchTool;
+  /** The eraser takes the whole line it touches; off, it rubs out only what it passes over. */
+  readonly eraseWhole: boolean;
   /** Steps drawn now lead down the way they are drawn, not up. */
   readonly descend: boolean;
   /** Steps drawn now run across the shorter side of their mark, so a flight is wider than it is long. */
@@ -55,7 +57,7 @@ export class SketchState {
   }
 
   /** Changes the sketch under way; nothing without one. */
-  change(changes: Partial<Pick<RunningSketch, 'kind' | 'look' | 'display' | 'grid' | 'pen' | 'brush' | 'tool' | 'descend' | 'turn' | 'busy' | 'preview'>>): void {
+  change(changes: Partial<Pick<RunningSketch, 'kind' | 'look' | 'display' | 'grid' | 'pen' | 'brush' | 'tool' | 'eraseWhole' | 'descend' | 'turn' | 'busy' | 'preview'>>): void {
     if (this.sketch) this.set({ ...this.sketch, ...changes });
   }
 

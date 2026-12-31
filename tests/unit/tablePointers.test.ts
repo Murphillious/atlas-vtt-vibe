@@ -17,7 +17,11 @@ interface Table {
   enabled: boolean;
   drawing: boolean;
   sketching: boolean;
-  shape: 'pen' | 'line' | 'rectangle';
+  shape: 'pen' | 'line' | 'rectangle' | 'ellipse';
+  /** What Move takes hold of: the grabs it handed out, or null while it is not in hand. */
+  grabs: { from: { x: number; y: number }; to: { x: number; y: number }[]; ended: boolean | null }[] | null;
+  /** Whether a line lies under the pointer for Move to take. */
+  lineUnder: boolean;
   erased: { x: number; y: number; reach: number }[] | null;
   source: PlayerFrameSource | null;
   place(id: string): [number, number];
@@ -48,6 +52,8 @@ function table(): Table {
     sketching: false,
     shape: 'pen',
     erased: null,
+    grabs: null,
+    lineUnder: true,
     source,
     place: (id) => {
       const at = store.getState().objects.tokens[id];
@@ -65,6 +71,12 @@ function table(): Table {
     drawsOnly: () => made.sketching,
     shape: () => made.shape,
     eraser: () => (made.erased === null ? null : (at, reach) => void made.erased?.push({ ...at, reach })),
+    mover: () => (made.grabs === null ? null : (at) => {
+      if (!made.lineUnder) return null;
+      const grab: NonNullable<Table['grabs']>[number] = { from: at, to: [], ended: null };
+      made.grabs?.push(grab);
+      return { to: (now) => void grab.to.push(now), end: (kept) => { grab.ended = kept; } };
+    }),
     look: () => ({ colour: '#086ddd', size: 'm' }),
   });
   return Object.assign(made, { pointers });
@@ -125,6 +137,41 @@ describe('pointers on the players\' picture', () => {
     expect(drawn.map((drawing) => drawing.type)).toEqual(['rectangle', 'line']);
     expect(xs(drawn[0]?.points ?? [])).toEqual([300, 900]);
     expect(drawn[1]?.points).toEqual([{ x: 300, y: 1200 }, { x: 900, y: 1300 }]);
+  });
+
+  it('draw a circle in the square dragged, whatever the drag\'s shape', () => {
+    const t = table();
+    t.sketching = true;
+    t.shape = 'ellipse';
+    t.pointers.down(1, { x: 300, y: 300 }, 1);
+    t.pointers.move(1, [{ x: 500, y: 350 }, { x: 700, y: 400 }]);
+    t.pointers.up(1, { x: 700, y: 400 });
+    const [circle] = Object.values(t.store.getState().objects.drawings);
+    const xs = (circle?.points ?? []).map((point) => point.x);
+    const ys = (circle?.points ?? []).map((point) => point.y);
+    expect(circle?.type).toBe('circle');
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(400, 6);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(400, 6);
+    expect(Math.min(...ys)).toBeCloseTo(300, 6);
+  });
+
+  it('drag the line they came down on while Move is in hand, and draw nothing', () => {
+    const t = table();
+    t.sketching = true;
+    t.grabs = [];
+    expect(t.pointers.down(1, { x: 300, y: 300 }, 1)).toBe(true);
+    t.pointers.move(1, [{ x: 340, y: 310 }, { x: 400, y: 360 }]);
+    t.pointers.up(1, { x: 400, y: 360 });
+    expect(t.grabs).toEqual([{ from: { x: 300, y: 300 }, to: [{ x: 400, y: 360 }], ended: true }]);
+    // A pointer that is lost puts the line back
+    t.pointers.down(2, { x: 300, y: 300 }, 1);
+    t.pointers.move(2, [{ x: 400, y: 360 }]);
+    t.pointers.up(2, null);
+    expect(t.grabs[1]?.ended).toBe(false);
+    // Beside every line Move takes nothing, and no line is drawn
+    t.lineUnder = false;
+    expect(t.pointers.down(3, { x: 900, y: 900 }, 1)).toBe(false);
+    expect(t.drawings()).toBe(0);
   });
 
   it('erase where they go while the eraser is in hand, and draw nothing', () => {

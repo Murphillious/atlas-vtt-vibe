@@ -27,8 +27,8 @@ export interface DrawnStroke extends SketchStroke {
   id: string;
 }
 
-/** The shapes a sketch line is drawn as: by hand, straight, or a square (whose points are its corners and the first again). */
-const SKETCH_SHAPES: ReadonlySet<string> = new Set(['pen', 'line', 'rectangle', 'free']);
+/** The shapes a sketch line is drawn as: by hand, straight, a square (whose points are its corners and the first again) or a circle (points around it and the first again); what the eraser leaves of a shape is a free line. */
+const SKETCH_SHAPES: ReadonlySet<string> = new Set(['pen', 'line', 'rectangle', 'ellipse', 'free']);
 
 /** Whether a line is as thick as one that marks steps turned across their mark, and no paint by squares, which is thicker and see-through. */
 const turned = (line: { width: number; opacity: number }, cell: number): boolean => line.opacity === 1 && line.width > (strokeWidth('m', cell) + strokeWidth(TURNED_SIZE, cell)) / 2;

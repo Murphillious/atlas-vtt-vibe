@@ -153,6 +153,9 @@ describe('the battlemap sketch a table page steers', () => {
     expect(parsePageNote('{"t":"sketch","do":"grid","value":"2"}')).toBeNull();
     expect(parsePageNote('{"t":"sketch","do":"tool","value":"eraser"}')).toEqual({ t: 'sketch', do: 'tool', value: 'eraser' });
     expect(parsePageNote('{"t":"sketch","do":"tool","value":"wall"}')).toBeNull();
+    expect(parsePageNote('{"t":"sketch","do":"tool","value":"circle"}')).toEqual({ t: 'sketch', do: 'tool', value: 'circle' });
+    expect(parsePageNote('{"t":"sketch","do":"tool","value":"move"}')).toEqual({ t: 'sketch', do: 'tool', value: 'move' });
+    expect(parsePageNote('{"t":"sketch","do":"whole"}')).toEqual({ t: 'sketch', do: 'whole' });
     expect(parsePageNote('{"t":"sketch","do":"pen","value":"door"}')).toEqual({ t: 'sketch', do: 'pen', value: 'door' });
     expect(parsePageNote('{"t":"sketch","do":"brush","value":"water"}')).toEqual({ t: 'sketch', do: 'brush', value: 'water' });
     expect(parsePageNote('{"t":"sketch","do":"brush","value":"wall"}')).toBeNull();
@@ -162,7 +165,7 @@ describe('the battlemap sketch a table page steers', () => {
 
   it('has its buttons on the page, each naming what it asks for', () => {
     const html = tablePageHtml();
-    for (const asked of ['hide', 'show', 'marks', 'grid:up', 'grid:down', 'tool:free', 'tool:line', 'tool:square', 'tool:eraser', 'pen:wall', 'pen:rock', 'brush:foliage', 'brush:water', 'brush:mushrooms', 'pen:opening', 'pen:door', 'brush:stonePit', 'brush:hole', 'brush:woodSteps', 'descend', 'turn', 'undo', 'cancel', 'done', 'back', 'keep']) expect(html).toContain(`data-sketch="${asked}"`);
+    for (const asked of ['hide', 'show', 'marks', 'grid:up', 'grid:down', 'tool:free', 'tool:line', 'tool:square', 'tool:circle', 'tool:move', 'tool:eraser', 'whole', 'pen:wall', 'pen:rock', 'brush:foliage', 'brush:water', 'brush:mushrooms', 'pen:opening', 'pen:door', 'brush:stonePit', 'brush:hole', 'brush:woodSteps', 'descend', 'turn', 'undo', 'cancel', 'done', 'back', 'keep']) expect(html).toContain(`data-sketch="${asked}"`);
     expect(html).toContain('tableSketchControls:');
   });
 });

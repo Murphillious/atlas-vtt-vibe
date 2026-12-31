@@ -66,7 +66,7 @@ export async function resumeSketch(app: App, view: AtlasView | null): Promise<vo
     const before = view.getStore().getState();
     const sketch: RunningSketch = {
       scenePath: '', sheetPath: '', kind: record.kind, look: record.look, display: record.display, grid: record.grid,
-      pen: 'brush', brush: 'foliage', tool: 'free', descend: false, turn: false, busy: false,
+      pen: 'brush', brush: 'foliage', tool: 'free', eraseWhole: true, descend: false, turn: false, busy: false,
       // The kept map is no asset of this sketch: drawing it anew leaves it be
       preview: { scenePath, assetIds: [], strokes: record.strokes },
       before: { drawTool: before.drawTool, tool: before.activeTool },

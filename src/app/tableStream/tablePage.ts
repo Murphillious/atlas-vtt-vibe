@@ -12,7 +12,7 @@ interface PageParts {
   showInPlace(target: Element, fresh: readonly Node[]): void;
   decodeShownImage(message: ArrayBuffer): { mime: string; bytes: Uint8Array } | null;
   /** The battlemap sketch's buttons: given what tells Atlas of a tap, returns what draws them. */
-  tableSketchControls(tell: (note: object) => void): (note: { on?: boolean; grid?: number; pen?: string; brush?: string; tool?: string; descend?: boolean; across?: boolean; busy?: boolean; preview?: boolean; sheet?: boolean }) => void;
+  tableSketchControls(tell: (note: object) => void): (note: { on?: boolean; grid?: number; pen?: string; brush?: string; tool?: string; whole?: boolean; descend?: boolean; across?: boolean; busy?: boolean; preview?: boolean; sheet?: boolean }) => void;
 }
 
 /**

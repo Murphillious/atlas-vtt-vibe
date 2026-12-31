@@ -1,8 +1,8 @@
 import React, { useId, useSyncExternalStore } from 'react';
-import { ArrowUpDown, Bridge, Fence, Footprints, SquareEqual, WavesVertical, BrickWall, ChartNoAxesColumnIncreasing, Check, ChevronsDown, ChevronsUp, CircleArrowDown, CircleDashed, CircleDot, Cylinder, DoorClosed, DoorOpen, Droplets, Eraser, Flame, Gem, Grid2x2, Landmark, Layers, Logs, Minus, Mountain, Paintbrush, Pencil, PencilLine, Plus, RefreshCw, RotateCw, Route, Signal, Spline, Slash, Sprout, Square, SquareArrowDown, TreePalm, Trees, Triangle, Undo2, Waves, X } from 'lucide-react';
+import { ArrowUpDown, Bridge, Fence, Footprints, SquareEqual, WavesVertical, BrickWall, ChartNoAxesColumnIncreasing, Check, ChevronsDown, ChevronsUp, Circle, CircleArrowDown, CircleDashed, CircleDot, Cylinder, DoorClosed, DoorOpen, Droplets, Eraser, Flame, Gem, Grid2x2, Landmark, Layers, Logs, Minus, Mountain, Move, Paintbrush, Pencil, PencilLine, Plus, RefreshCw, RotateCw, Route, Scissors, Signal, Spline, Slash, Sprout, Square, SquareArrowDown, TreePalm, Trees, Triangle, Undo2, Waves, X } from 'lucide-react';
 import { finishSketch, redrawSketchMap } from '../../../battlemapSketch/finishSketch';
-import { isStepsBrush, SKETCH_BRUSH_INKS, SKETCH_DISPLAYS, SKETCH_GRID, SKETCH_KINDS, sketchInk, sketchSheet, type SketchDisplay, type SketchBrush, type SketchKind, type SketchPen, type SketchTool } from '../../../battlemapSketch/sketchInks';
-import { cancelSketch, setSketchBrush, setSketchDescend, setSketchDisplay, setSketchKind, setSketchLook, setSketchPen, setSketchTool, setSketchTurn, stepSketchGrid, undoSketchStroke } from '../../../battlemapSketch/sketchSession';
+import { drawsNothing, isStepsBrush, SKETCH_BRUSH_INKS, SKETCH_DISPLAYS, SKETCH_GRID, SKETCH_KINDS, sketchInk, sketchSheet, type SketchDisplay, type SketchBrush, type SketchKind, type SketchPen, type SketchTool } from '../../../battlemapSketch/sketchInks';
+import { cancelSketch, setSketchBrush, setSketchDescend, setSketchDisplay, setSketchEraseWhole, setSketchKind, setSketchLook, setSketchPen, setSketchTool, setSketchTurn, stepSketchGrid, undoSketchStroke } from '../../../battlemapSketch/sketchSession';
 import { backToSketch, keepSketchMap } from '../../../battlemapSketch/sketchPreview';
 import { sketchStateOf } from '../../../battlemapSketch/sketchState';
 import { t } from '../../../i18n';
@@ -24,7 +24,9 @@ const TOOLS: readonly { tool: SketchTool; icon: typeof BrickWall; label: string 
   { tool: 'free', icon: Pencil, label: t('tableStream.sketch.tool.free') },
   { tool: 'line', icon: Slash, label: t('tableStream.sketch.tool.line') },
   { tool: 'square', icon: Square, label: t('tableStream.sketch.tool.square') },
+  { tool: 'circle', icon: Circle, label: t('tableStream.sketch.tool.circle') },
   { tool: 'cells', icon: Grid2x2, label: t('tableStream.sketch.tool.cells') },
+  { tool: 'move', icon: Move, label: t('tableStream.sketch.tool.move') },
   { tool: 'eraser', icon: Eraser, label: t('tableStream.sketch.tool.eraser') },
 ];
 
@@ -101,10 +103,11 @@ export function BattlemapSketchBar(): React.ReactElement | null {
           {TOOLS.map(({ tool, icon, label }) => (
             <ToolButton key={tool} icon={icon} label={label} isActive={sketch.tool === tool} disabled={sketch.busy} onClick={() => setSketchTool(app, tool)} tooltipSide="bottom" />
           ))}
+          {sketch.tool === 'eraser' && <ToolButton icon={Scissors} label={t('tableStream.sketch.erasePart')} isActive={!sketch.eraseWhole} disabled={sketch.busy} onClick={() => setSketchEraseWhole(app, !sketch.eraseWhole)} tooltipSide="bottom" />}
           <span className="atlas-battlemap-sketch__rule" aria-hidden="true" />
           {PENS.map(({ pen, icon, label }) => (
             <span key={pen} className="atlas-battlemap-sketch__pen" style={{ '--atlas-battlemap-sketch-ink': sketchInk(pen, sketch.brush) } as React.CSSProperties}>
-              <ToolButton icon={icon} label={label} isActive={sketch.pen === pen && sketch.tool !== 'eraser'} disabled={sketch.busy} onClick={() => setSketchPen(app, pen)} tooltipSide="bottom" />
+              <ToolButton icon={icon} label={label} isActive={sketch.pen === pen && !drawsNothing(sketch.tool)} disabled={sketch.busy} onClick={() => setSketchPen(app, pen)} tooltipSide="bottom" />
             </span>
           ))}
           <ToolButton icon={Undo2} label={t('tableStream.sketch.undo')} isActive={false} disabled={sketch.busy} onClick={() => undoSketchStroke(app)} tooltipSide="bottom" />
@@ -137,7 +140,7 @@ export function BattlemapSketchBar(): React.ReactElement | null {
           <div className="atlas-vtt-toolbar atlas-battlemap-sketch__brushes" role="group" aria-label={t('tableStream.sketch.brush')}>
             {BRUSHES.map(({ brush, icon, label }) => (
               <span key={brush} className="atlas-battlemap-sketch__pen" style={{ '--atlas-battlemap-sketch-ink': SKETCH_BRUSH_INKS[brush] } as React.CSSProperties}>
-                <ToolButton icon={icon} label={label} isActive={sketch.brush === brush && sketch.tool !== 'eraser'} disabled={sketch.busy} onClick={() => setSketchBrush(app, brush)} tooltipSide="bottom" />
+                <ToolButton icon={icon} label={label} isActive={sketch.brush === brush && !drawsNothing(sketch.tool)} disabled={sketch.busy} onClick={() => setSketchBrush(app, brush)} tooltipSide="bottom" />
               </span>
             ))}
             {isStepsBrush(sketch.brush) && <ToolButton icon={ArrowUpDown} label={t('tableStream.sketch.descend')} isActive={sketch.descend} disabled={sketch.busy} onClick={() => setSketchDescend(app, !sketch.descend)} tooltipSide="bottom" />}

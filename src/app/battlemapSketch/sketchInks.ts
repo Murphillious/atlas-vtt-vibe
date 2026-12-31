@@ -25,10 +25,13 @@ export const isStepsBrush = (brush: SketchBrush): boolean => brush === 'stoneSte
 
 export type SketchBrush = (typeof SKETCH_BRUSHES)[number];
 
-/** How a press draws: a line that follows the hand, a straight one, a square from corner to corner, paint that fills every square it passes, or none (it takes the line under it away). */
-export type SketchTool = 'free' | 'line' | 'square' | 'cells' | 'eraser';
+/** How a press draws: a line that follows the hand, a straight one, a square from corner to corner, a circle in the square dragged, paint that fills every square it passes, or none: it moves the line under it, or takes it away. */
+export const SKETCH_TOOLS = ['free', 'line', 'square', 'circle', 'cells', 'move', 'eraser'] as const;
 
-export const SKETCH_TOOLS: readonly SketchTool[] = ['free', 'line', 'square', 'cells', 'eraser'];
+export type SketchTool = (typeof SKETCH_TOOLS)[number];
+
+/** The tools that draw nothing: a pen taken up puts them down. */
+export const drawsNothing = (tool: SketchTool): boolean => tool === 'eraser' || tool === 'move';
 
 export const SKETCH_KINDS: readonly SketchKind[] = ['fortress', 'mansion', 'cavern', 'forest'];
 export const SKETCH_PENS: readonly SketchPen[] = ['wall', 'rock', 'brush', 'opening', 'door'];
@@ -147,6 +150,6 @@ export interface SketchStroke {
   points: readonly SheetPoint[];
 }
 
-export const isSketchTool = (value: unknown): value is SketchTool => value === 'free' || value === 'line' || value === 'square' || value === 'cells' || value === 'eraser';
+export const isSketchTool = (value: unknown): value is SketchTool => SKETCH_TOOLS.some((tool) => tool === value);
 export const isSketchPen = (value: unknown): value is SketchPen => value === 'wall' || value === 'rock' || value === 'brush' || value === 'opening' || value === 'door';
 export const isSketchBrush = (value: unknown): value is SketchBrush => SKETCH_BRUSHES.some((brush) => brush === value);

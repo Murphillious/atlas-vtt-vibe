@@ -13,7 +13,7 @@ import { presentTab } from '../services/PlayerWindowPresenter';
 import { PlayerWindowService } from '../services/PlayerWindowService';
 import { showNotice } from '../ui/notice';
 import type { DungeonStyleId } from '../dungeons/styleCatalog';
-import { isStepsBrush, SKETCH_GRID, TURNED_SIZE, sketchCellPx, sketchInk, steppedGrid, type SketchBrush, type SketchDisplay, type SketchKind, type SketchPen, type SketchTool } from './sketchInks';
+import { drawsNothing, isStepsBrush, SKETCH_GRID, TURNED_SIZE, sketchCellPx, sketchInk, steppedGrid, type SketchBrush, type SketchDisplay, type SketchKind, type SketchPen, type SketchTool } from './sketchInks';
 import { sketchPaper } from './sketchPaper';
 import { drawnScene, sketchStateOf, type RunningSketch } from './sketchState';
 import { drawnStrokes, viewOfScene, viewShowing } from './sketchView';
@@ -28,8 +28,8 @@ function collectionFor(app: App, assetService: AssetService): string {
   return collectionIdOfPath(mapPath) ?? assetService.getDefaultCollectionId();
 }
 
-/** The Draw tool's mode each sketch tool is. */
-const DRAW_MODE = { free: 'pen', line: 'line', square: 'rectangle', cells: 'pen', eraser: 'eraser' } as const;
+/** The Draw tool's mode each sketch tool is: a circle is its ellipse held to even sides, and Move its Select mode, in which a press takes a line and a drag moves it. */
+const DRAW_MODE = { free: 'pen', line: 'line', square: 'rectangle', circle: 'ellipse', cells: 'pen', move: 'select', eraser: 'eraser' } as const;
 
 /**
  * How a sketch's line looks. Paint by squares is a broad see-through line; steps that lead down are
@@ -42,11 +42,14 @@ export function sketchLook(sketch: Pick<RunningSketch, 'pen' | 'brush' | 'tool' 
   return sketch.tool === 'cells' ? { size: 'xl', seeThrough: true, dash } : { size: steps && sketch.turn ? TURNED_SIZE : 'm', seeThrough: false, dash };
 }
 
-/** The Draw tool as the sketch's, on the scene it is drawn on now: a plain line, straight line or square in the pen's ink, which players see, or its eraser taking whole lines. */
-export function takePen(app: App, sketch: Pick<RunningSketch, 'scenePath' | 'preview' | 'pen' | 'brush' | 'tool' | 'descend' | 'turn'>): void {
+/** The Draw tool as the sketch's, on the scene it is drawn on now: a plain line, straight line, square or circle in the pen's ink, which players see, its Select mode, or its eraser taking whole lines or what it passes over. */
+export function takePen(app: App, sketch: Pick<RunningSketch, 'scenePath' | 'preview' | 'pen' | 'brush' | 'tool' | 'eraseWhole' | 'descend' | 'turn'>): void {
   const state = viewOfScene(app, drawnScene(sketch))?.getStore().getState();
   if (!state) return;
-  state.setDrawTool({ mode: DRAW_MODE[sketch.tool], color: sketchInk(sketch.pen, sketch.brush), ...sketchLook(sketch), players: true, layer: 'above', ends: null, curved: false, fill: null, eraseWhole: true });
+  state.setDrawTool({ mode: DRAW_MODE[sketch.tool], color: sketchInk(sketch.pen, sketch.brush), ...sketchLook(sketch), players: true, layer: 'above', ends: null, curved: false, fill: null, eraseWhole: sketch.eraseWhole });
+  // A circle is the ellipse with even sides: the Constrain switch, which a finger has no key for
+  state.setToolSwitch('drawConstrain', sketch.tool === 'circle');
+  if (sketch.tool !== 'move') state.clearSelection();
   state.setActiveTool('draw');
 }
 
@@ -87,7 +90,7 @@ export async function startSketch(app: App): Promise<void> {
     app.workspace.trigger(REFRESH_ASSETS);
     if (!(await openCreatedScene(app, written.scenePath, written.name))) return;
     const before = viewOfScene(app, written.scenePath)?.getStore().getState();
-    const sketch: RunningSketch = { scenePath: written.scenePath, sheetPath, kind: 'cavern', look: 'print', display: START_DISPLAY, grid: SKETCH_GRID.start, pen: 'wall', brush: 'foliage', tool: 'free', descend: false, turn: false, busy: false, preview: null, before: before ? { drawTool: before.drawTool, tool: before.activeTool } : null };
+    const sketch: RunningSketch = { scenePath: written.scenePath, sheetPath, kind: 'cavern', look: 'print', display: START_DISPLAY, grid: SKETCH_GRID.start, pen: 'wall', brush: 'foliage', tool: 'free', eraseWhole: true, descend: false, turn: false, busy: false, preview: null, before: before ? { drawTool: before.drawTool, tool: before.activeTool } : null };
     sketches.set(sketch);
     takePen(app, sketch);
     await presentWhereShown(app, written.scenePath);
@@ -133,7 +136,7 @@ export function stepSketchGrid(app: App, by: 1 | -1): void {
 }
 
 /** Changes what is in hand, in the GM's Draw tool and for the table alike; nothing while a map is being made. */
-function takeUp(app: App, changes: Partial<Pick<RunningSketch, 'pen' | 'brush' | 'tool' | 'descend' | 'turn'>>): void {
+function takeUp(app: App, changes: Partial<Pick<RunningSketch, 'pen' | 'brush' | 'tool' | 'eraseWhole' | 'descend' | 'turn'>>): void {
   const sketches = sketchStateOf(app);
   if (!sketches.get() || sketches.get()?.busy) return;
   sketches.change(changes);
@@ -141,19 +144,30 @@ function takeUp(app: App, changes: Partial<Pick<RunningSketch, 'pen' | 'brush' |
   if (sketch) takePen(app, sketch);
 }
 
-/** Takes another pen. An ink is picked to draw with, so the eraser is put down. */
+/** The tool a pen is taken up with: an ink is picked to draw with, so the eraser or Move is put down. */
+function drawingTool(app: App): { tool?: SketchTool } {
+  const tool = sketchStateOf(app).get()?.tool;
+  return tool !== undefined && drawsNothing(tool) ? { tool: 'free' } : {};
+}
+
+/** Takes another pen. */
 export function setSketchPen(app: App, pen: SketchPen): void {
-  takeUp(app, { pen, ...(sketchStateOf(app).get()?.tool === 'eraser' && { tool: 'free' as const }) });
+  takeUp(app, { pen, ...drawingTool(app) });
 }
 
 /** Takes the brush pen with `brush` in it. */
 export function setSketchBrush(app: App, brush: SketchBrush): void {
-  takeUp(app, { brush, pen: 'brush', ...(sketchStateOf(app).get()?.tool === 'eraser' && { tool: 'free' as const }) });
+  takeUp(app, { brush, pen: 'brush', ...drawingTool(app) });
 }
 
 /** Takes another way to draw, or the eraser. */
 export function setSketchTool(app: App, tool: SketchTool): void {
   takeUp(app, { tool });
+}
+
+/** Whether the eraser takes the whole line it touches, or rubs out only what it passes over. */
+export function setSketchEraseWhole(app: App, eraseWhole: boolean): void {
+  takeUp(app, { eraseWhole });
 }
 
 /** Whether steps drawn from now lead down the way they are drawn. */
@@ -186,6 +200,7 @@ export async function discardSketch(app: App): Promise<void> {
   const state = viewOfScene(app, drawnScene(sketch))?.getStore().getState();
   if (state && sketch.before) {
     state.setDrawTool(sketch.before.drawTool);
+    state.setToolSwitch('drawConstrain', false);
     state.setActiveTool(sketch.before.tool === 'draw' ? 'move' : sketch.before.tool);
   }
   // A kept map taken up again has no sheet to remove

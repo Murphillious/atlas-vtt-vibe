@@ -6,7 +6,8 @@ import type { ViewAtlasState } from '../storeFactory';
 import type { AtlasSettings } from './SettingsService';
 import type { FramePiece, PlayerFrame, Screen } from '../types/playerFrame';
 import type { PlayerRollSources } from './playerRollSource';
-import type { TableStore } from './PlayerWindowDrags';
+import type { TableStore } from './tableStore';
+import type { PlayerMoveScene } from '../playerMoves/moveScene';
 import { PlayerFrameDemand, type DemandRegions } from './playerFrameDemand';
 import { drawTvSetup, tableTvPlayerFrame, type TableTv, type TvSetupScreen } from './tableTvFrame';
 import type { PlayerBadgeNumbers } from '../pixi/token-renderer/PlayerBadgeNumbers';
@@ -79,18 +80,16 @@ export interface PlayerFrameSource extends DemandRegions {
   release?(): void;
   /** Grid cell size in world units, for showing cells at a real-world size; undefined when the scene opts out. */
   getGridSize?(): number | undefined;
-  /** The view's store as the GM writes it, for tokens moved from the player window; without it none are. */
+  /** The view's store as the GM writes it, for lines drawn on the player window; without it none are. */
   tableStore?: TableStore;
-  /** The token players see under a world point in their frame, for a press on the player window; without it a press finds none. */
-  playerTokenAt?(worldX: number, worldY: number): string | null;
   /** The pin players see at a world point in their frame, with its name, within `reach` world pixels; without it a tap finds none. */
   playerPinAt?(worldX: number, worldY: number, reach: number): { id: string; name: string } | null;
-  /** Measures the drags under way on the player window, as the GM's own drag is measured: where each token was taken from, by token id. */
-  showTableDrags?(starts: ReadonlyMap<string, { readonly x: number; readonly y: number }>): void;
   /** Shows the lines being drawn on the player window, by pointer, on the GM's map and in the players' frame. */
   showTableStrokes?(strokes: ReadonlyMap<number, LiveDrawing>): void;
-  /** The map's size in world pixels, which tokens moved from the player window stay inside; null while it is unknown. */
+  /** The map's size in world pixels, which lines drawn on the player window stay inside; null while it is unknown. */
   getMapSize?(): { width: number; height: number } | null;
+  /** What moving the party's tokens on the player window reads and writes of the scene; without it none moves there. */
+  moves?: PlayerMoveScene;
 }
 
 /**

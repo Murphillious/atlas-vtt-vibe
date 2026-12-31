@@ -1,4 +1,6 @@
-import { createTokenPortrait, portraitLookOf } from '../../packages/components/shared/tokenPortraitElement';
+import { createTokenPortrait } from '../../packages/components/shared/tokenPortraitElement';
+import { companionLookOf } from '../../tokenLooks/companionLook';
+import { portraitLookOf } from '../../tokenLooks/portraitLook';
 import { animatePanelIn, animatePanelOutAndRemove } from '../../ui/panelMotion';
 import { t } from '../../i18n';
 import type { TurnBanner } from './turnBanner';
@@ -81,7 +83,9 @@ export function renderTurnBanner(parent: HTMLElement, banner: TurnBanner, portra
   }
   const src = banner.portrait ? portraitSrc(banner.portrait.imagePath) : null;
   if (banner.portrait && src !== null) {
-    createTokenPortrait(element, { src, alt: '', showRing: banner.portrait.showRing, ringColor: banner.portrait.ringColor, cls: 'atlas-turn-banner__portrait', look: portraitLookOf(banner.portrait) });
+    const look = portraitLookOf(banner.portrait);
+    const { id, imagePath, ringColor } = banner.portrait;
+    createTokenPortrait(element, { src, alt: '', look, cls: 'atlas-turn-banner__portrait', companion: companionLookOf({ id, imagePath, ringColor, showRing: look.shown.ring !== null }) });
   } else {
     element.addClass('atlas-turn-banner--text');
   }

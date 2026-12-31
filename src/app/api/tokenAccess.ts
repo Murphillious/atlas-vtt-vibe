@@ -13,7 +13,7 @@ import { tokenMenuItems } from './extensionPoints';
  * one the sound remote acts on. A companion follows the GM rather than naming
  * a map, so switching tabs switches what it drives without it being told.
  */
-function storeOf(app: App): ViewAtlasStore | null {
+export function storeOf(app: App): ViewAtlasStore | null {
   return remoteMapView(app.workspace)?.getStore() ?? null;
 }
 
@@ -24,26 +24,19 @@ function nameOf(token: TokenEntity): string {
 }
 
 /** The tokens the GM sees: on the level shown, and not kept beside the map, where a position means nothing. */
-function shownTokens(store: ViewAtlasStore): Readonly<Record<string, TokenEntity>> {
+export function shownTokens(store: ViewAtlasStore): Readonly<Record<string, TokenEntity>> {
   return mapTokens(levelObjects(store.getState()));
 }
 
 function handleOf(token: TokenEntity): TokenHandle {
   return Object.freeze({
-    id: token.id,
-    name: nameOf(token),
-    x: token.x,
-    y: token.y,
-    rotation: token.rotation ?? 0,
-    size: token.size ?? 1,
-    ...(token.assetId === undefined ? {} : { assetId: token.assetId }),
-    floor: token.floor === true,
+    id: token.id, name: nameOf(token), x: token.x, y: token.y, rotation: token.rotation ?? 0, size: token.size ?? 1, imagePath: token.imagePath,
+    ...(token.assetId !== undefined && { assetId: token.assetId }), ringColour: token.ringColor ?? null, floor: token.floor === true,
   });
 }
 
 function handlesOf(store: ViewAtlasStore | null): readonly TokenHandle[] {
-  if (!store) return [];
-  return Object.values(shownTokens(store)).map(handleOf);
+  return Object.freeze(store ? Object.values(shownTokens(store)).map(handleOf) : []);
 }
 
 /** A row another plugin added to a token's menu (`AtlasApi.tokens.addMenuItem`), ready to draw and run. */

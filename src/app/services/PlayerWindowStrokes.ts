@@ -6,7 +6,7 @@ import { nearEdge, playerDrawing, strokeUnderWay } from '../online/gm/drawCheck'
 import type { MapSize } from '../online/gm/moveCheck';
 import { MAX_PLAYER_STROKE_POINTS, type DrawLook, type DrawShapeMode } from '../online/protocol/draw';
 import { levelObjects } from '../levels/levelObjects';
-import type { TableStore } from './PlayerWindowDrags';
+import type { TableStore } from './tableStore';
 import type { Point } from './playerWindowPoint';
 
 /** Who made a drawing drawn on the player window (`DrawingStroke.by`): the GM clears the table's drawings as players' drawings. */

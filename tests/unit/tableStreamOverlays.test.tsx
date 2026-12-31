@@ -74,7 +74,7 @@ describe('the page keeps a roll\'s card it already shows', () => {
   it('is written into the page with a place for every part', () => {
     const html = tablePageHtml();
     expect(html).toContain('function showInPlace');
-    for (const part of ['widgets', 'initiative', 'dice']) expect(html).toContain(`data-part="${part}"`);
+    for (const part of ['widgets', 'initiative', 'dice', 'pause']) expect(html).toContain(`data-part="${part}"`);
   });
 });
 

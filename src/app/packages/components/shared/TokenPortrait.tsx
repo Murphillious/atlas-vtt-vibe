@@ -1,72 +1,69 @@
 import React from 'react';
+import { drawPortrait, type PortraitEffect, type PortraitFit, type PortraitLook } from '../../../tokenLooks/portraitLayout';
 import { RevealImage } from '../primitives/RevealImage';
 import { Skeleton } from '../primitives/Skeleton';
+import { MovingPicture } from './MovingPicture';
+import { useMovingLook } from './movingLook';
+import { companionArtInset, companionImageUrl, portraitLayerWidth, type CompanionLook } from '../../../tokenLooks/companionLook';
 import './token-portrait.scss';
+import './token-portrait-look.scss';
 
-/** One picture of a look, as the map draws it on the token (`TokenLayer`). */
-export interface PortraitLayer {
-  readonly image: string;
-  readonly span: number;
-  readonly of?: 'ring' | 'art' | undefined;
-  readonly tint?: boolean | undefined;
-}
-
-/** What other plugins draw on a token (`AtlasApi.tokens.addLook`), handed to its portrait by whoever shows it. */
-export interface PortraitLook {
-  readonly over: readonly PortraitLayer[];
-  readonly under: readonly PortraitLayer[];
-  readonly hideRing: boolean;
-  readonly artShare: number | null;
-}
-
-/** The share of the portrait framed art fills inside Atlas' ring (`.atlas-token-image-wrapper`): the canvas' 70 in 78, rounded. */
-const FRAMED_ART_SHARE = 0.9;
-
-/** How much of the portrait's width the art fills: the portrait is as wide as the token's ring. */
-export function portraitArtShare(look: PortraitLook | undefined, framed: boolean): number {
-  if (!framed) return 1;
-  return look?.artShare ?? FRAMED_ART_SHARE;
-}
-
-/** A layer's width in percent of the portrait. */
-export function portraitLayerWidth(layer: PortraitLayer, look: PortraitLook | undefined, framed: boolean): number {
-  return layer.span * (layer.of === 'art' ? portraitArtShare(look, framed) : 1) * 100;
-}
-
-/** `image` as a CSS `url()`. */
-export function cssUrl(image: string): string {
-  return `url("${image.replace(/["\\\n]/g, (char) => `\\${char === '\n' ? 'a ' : char}`)}")`;
-}
-
-interface TokenPortraitProps {
-  /** The art; ignored while `pending`. */
-  src: string;
-  showRing?: boolean | undefined;
+export interface TokenPortraitProps {
+  /** The art; ignored while `pending`. Null shows the token without art: its ring, background and effects alone. */
+  src: string | null;
+  /** What the token wears, as the map draws it: its ring in its colour or none, background, whole art, effects. */
+  look: PortraitLook;
   alt: string;
-  /** Tints the ring like the canvas does; untinted (white) when omitted. */
-  ringColor?: string | undefined;
+  /** How much of the token fits inside the box. Defaults to the whole silhouette. */
+  fit?: PortraitFit | undefined;
+  /** Draws the whole art faintly behind, unclipped: what a drag brings into view on a card. */
+  ghost?: boolean | undefined;
   className?: string | undefined;
   style?: React.CSSProperties | undefined;
   /** Defer loading until the portrait nears the viewport, for long lists. */
   lazy?: boolean | undefined;
+  /** Rings and effects that move do, where one is chosen; in lists they show their stills. */
+  moving?: boolean | undefined;
   /** Holds the art's place with a placeholder until it can be painted, then fades it in. */
   reveal?: boolean | undefined;
   /** The art is not there yet: the frame shows its placeholder alone. */
   pending?: boolean | undefined;
   /** Shown in the frame in place of revealed art that could not be loaded. */
   fallback?: React.ReactNode;
-  /** What other plugins draw on the token; without it the portrait is Atlas' own. */
-  look?: PortraitLook | undefined;
+  /** What other plugins draw on the token (`AtlasApi.tokens.addLook`); without it the portrait is Atlas' own. */
+  companion?: CompanionLook | undefined;
 }
 
-function Layers({ layers, look, framed, ringColor, place }: { layers: readonly PortraitLayer[]; look: PortraitLook; framed: boolean; ringColor: string | undefined; place: 'over' | 'under' }): React.JSX.Element | null {
+function Art({ src, alt, lazy, reveal, pending, fallback }: Pick<TokenPortraitProps, 'alt' | 'lazy' | 'reveal' | 'pending' | 'fallback'> & { src: string }): React.JSX.Element {
+  if (pending) return <Skeleton className="atlas-image-placeholder" live />;
+  if (reveal) return <RevealImage src={src} alt={alt} lazy={lazy} fallback={fallback} />;
+  return <img src={src} alt={alt} draggable={false} decoding="async" loading={lazy ? 'lazy' : undefined} />;
+}
+
+/** A part of a look that lies as a still and moves over it once its video, if it has one, shows its first frame. */
+function MovingLayer({ className, style, video, colour }: { className: string; style: React.CSSProperties | undefined; video: string | null; colour: string | null }): React.JSX.Element {
+  const [shown, setShown] = React.useState<string | null>(null);
+  return (
+    <div className={video !== null && shown === video ? `${className} atlas-token-portrait__still-gone` : className} style={style}>
+      {video !== null && <MovingPicture key={video} video={video} colour={colour} onShown={() => setShown(video)} />}
+    </div>
+  );
+}
+
+const effectLayer = (effect: PortraitEffect, videos: readonly (string | null)[]): React.JSX.Element => (
+  <MovingLayer key={effect.index} className={`atlas-token-portrait__effect atlas-token-portrait__effect--${effect.behind ? 'behind' : 'front'}`} style={effect.style} video={videos[effect.index] ?? null} colour={effect.tint} />
+);
+
+/** A companion's layers under a portrait's art or over its ring. */
+function CompanionLayers({ look, framed, ringColor, place }: { look: CompanionLook; framed: boolean; ringColor: string | null; place: 'over' | 'under' }): React.JSX.Element | null {
+  const layers = look[place];
   if (layers.length === 0) return null;
   return (
     <div className={`atlas-token-look atlas-token-look--${place}`} aria-hidden="true">
       {layers.map((layer, index) => {
         const width = `${portraitLayerWidth(layer, look, framed)}%`;
         if (!layer.tint) return <img key={index} className="atlas-token-look__layer" src={layer.image} alt="" draggable={false} style={{ width }} />;
-        const mask = cssUrl(layer.image);
+        const mask = companionImageUrl(layer.image);
         const style = { width, maskImage: mask, WebkitMaskImage: mask, ...(ringColor ? { '--atlas-token-ring-color': ringColor } : {}) } as React.CSSProperties;
         return (
           <span key={index} className="atlas-token-look__layer atlas-token-look__layer--tinted" style={style}>
@@ -78,28 +75,32 @@ function Layers({ layers, look, framed, ringColor, place }: { layers: readonly P
   );
 }
 
-function Art({ src, alt, lazy, reveal, pending, fallback }: Pick<TokenPortraitProps, 'src' | 'alt' | 'lazy' | 'reveal' | 'pending' | 'fallback'>): React.JSX.Element {
-  if (pending) return <Skeleton className="atlas-image-placeholder" live />;
-  if (reveal) return <RevealImage src={src} alt={alt} lazy={lazy} fallback={fallback} />;
-  return <img src={src} alt={alt} draggable={false} decoding="async" loading={lazy ? 'lazy' : undefined} />;
-}
-
-/** Circular token art framed by the same ring image the canvas draws, wearing what other plugins draw on the token (`look`). */
-export function TokenPortrait({ src, alt, ringColor, showRing = true, className, style, lazy, reveal, pending, fallback, look }: TokenPortraitProps): React.JSX.Element {
+/** Token art as the map draws it (`drawPortrait`): in its ring, on its background, its wings within the box. No canvas. */
+export function TokenPortrait({ src, look, alt, fit, ghost = false, className, style, lazy, reveal, pending, fallback, moving = false, companion }: TokenPortraitProps): React.JSX.Element {
+  const moved = useMovingLook(look, moving);
+  const drawing = React.useMemo(() => drawPortrait(moved.look, src, fit, ghost), [moved.look, src, fit, ghost]);
+  const classes = ['atlas-token-portrait', drawing.framed ? '' : 'atlas-token-portrait--unframed', ...drawing.classes, className ?? ''];
   // A plugin's own ring stands in for Atlas', which stays in the tree unseen: a statblock drawn for a device
   // (`drawnTree`) carries no plugin's pictures and no style it does not know, so there Atlas' ring shows again.
-  const ringStyle = { ...(ringColor ? { '--atlas-token-ring-color': ringColor } : {}), ...(look?.hideRing ? { display: 'none' } : {}) } as React.CSSProperties;
-  // A plugin's own ring leaves the art more or less room than Atlas' does.
-  const artStyle = showRing && look && look.artShare !== null ? { inset: `${(1 - look.artShare) * 50}%` } : undefined;
+  const ringStyle = drawing.ringColour === null && !companion?.hideRing
+    ? undefined
+    : ({ ...(drawing.ringColour !== null && { '--atlas-token-ring-color': drawing.ringColour }), ...(companion?.hideRing && { display: 'none' }) } as React.CSSProperties);
+  const artInset = companionArtInset(companion, drawing.framed);
+  const layers = (place: 'over' | 'under'): React.JSX.Element | null => (companion ? <CompanionLayers look={companion} framed={drawing.framed} ringColor={drawing.ringColour} place={place} /> : null);
 
   return (
-    <div className={`atlas-token-portrait ${showRing ? '' : 'atlas-token-portrait--unframed'} ${className ?? ''}`} style={style}>
-      {look && <Layers layers={look.under} look={look} framed={showRing} ringColor={ringColor} place="under" />}
-      <div className="atlas-token-image-wrapper" style={artStyle}>
-        <Art src={src} alt={alt} lazy={lazy} reveal={reveal} pending={pending} fallback={fallback} />
-      </div>
-      {showRing && <div className="atlas-token-ring" style={ringStyle} />}
-      {look && <Layers layers={look.over} look={look} framed={showRing} ringColor={ringColor} place="over" />}
+    <div className={classes.filter(Boolean).join(' ')} style={{ ...drawing.style, ...style }}>
+      {drawing.ghost && <div className="atlas-token-portrait__ghost" style={drawing.ghost} />}
+      {drawing.effects.filter((effect) => effect.behind).map((effect) => effectLayer(effect, moved.effectVideos))}
+      {layers('under')}
+      {(src !== null || pending || drawing.wholeArt) && (
+        <div className="atlas-token-image-wrapper" style={artInset === undefined ? undefined : { inset: artInset }}>
+          {(src !== null || pending) && <Art src={src ?? ''} alt={alt} lazy={lazy} reveal={reveal} pending={pending} fallback={fallback} />}
+        </div>
+      )}
+      {drawing.framed && <MovingLayer className="atlas-token-ring" style={ringStyle} video={moved.ringVideo} colour={drawing.ringColour} />}
+      {drawing.effects.filter((effect) => !effect.behind).map((effect) => effectLayer(effect, moved.effectVideos))}
+      {layers('over')}
     </div>
   );
 }

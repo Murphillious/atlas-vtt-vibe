@@ -996,21 +996,9 @@ export class PixiRendererOrchestrator { // Renamed class
     return this.pinRenderer.playerPinAt(worldX, worldY, reach);
   }
 
-  /** The token a players' frame shows under a world point, by the perception `withPlayerSafeFrame` composes; null where it shows none. */
-  public playerTokenAt(worldX: number, worldY: number): string | null {
-    const tokens = this.tokenRenderer;
-    if (!tokens || this._isDestroyed) return null;
-    return tokens.playerTokenAt(worldX, worldY, this.lighting?.playerSight());
-  }
-
   /** Shows the lines being drawn on the player window (`AnnotationsRenderer.showTableStrokes`). */
   public showTableStrokes(strokes: ReadonlyMap<number, LiveDrawing>): void {
     if (!this._isDestroyed) this.getAnnotations()?.showTableStrokes(strokes);
-  }
-
-  /** Measures the drags under way on the player window (`TokenRenderer.showTableDrags`). */
-  public showTableDrags(starts: ReadonlyMap<string, { readonly x: number; readonly y: number }>): void {
-    if (!this._isDestroyed) this.tokenRenderer?.showTableDrags(starts);
   }
 
   /** The map image's size in world pixels, which players' tokens stay inside; null while it is unknown. */
@@ -1098,7 +1086,7 @@ export class PixiRendererOrchestrator { // Renamed class
     this.unbindKeyboard?.();
 
     const handleKeyDown = (e: KeyboardEvent): void => {
-      if (!canRunMapHotkeys(e, this.viewId)) return;
+      if ((e.repeat && e.key !== 'Enter') || !canRunMapHotkeys(e, this.viewId)) return;
       const settings = SettingsService.forApp(this.obsApp);
       // Escape key
       if (matchesMapHotkey(e, 'cancel', settings)) {

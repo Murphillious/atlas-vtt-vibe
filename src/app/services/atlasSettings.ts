@@ -63,6 +63,10 @@ export interface AtlasSettings {
   diceColour: DiceColour;
   /** Face of the dice numerals and roll totals. */
   diceFont: DiceFont;
+  /** The default ring: a ring's id, or null for none; unset, iron. */
+  tokenRing?: string | null;
+  /** The default rings chosen last, the last of them first, by id; null where that was no ring. */
+  recentRings?: (string | null)[];
   /** The GM's tracker is a compact list without portraits. */
   initiativeCompact?: boolean;
   /** The edge the players' list stands at; `top` and `bottom` run it as a row. */
@@ -75,6 +79,8 @@ export interface AtlasSettings {
   initiativeBanner: boolean;
   /** Whether online players move their tokens in a fight only on their turn. */
   initiativeMovesOnTurn: boolean;
+  /** Whether online players' initiative rolls give their combatants a number in the tracker. */
+  initiativePlayersRoll: boolean;
   /** Experimental features the GM switched on. */
   experimental: Partial<Record<ExperimentalFeatureId, boolean>>;
   /** The GM's toolbar layout, only what differs from the default. */
@@ -92,6 +98,8 @@ export interface AtlasSettings {
     showNotePreviews: boolean;
     showWidgets: boolean;
     showInitiative: boolean;
+    /** The players' initiative list shows the numbers (rolls, dealt cards) too. */
+    showInitiativeNumbers: boolean;
     /** Show the DM's dice rolls to players as toasts in the player window. */
     showDiceRolls: boolean;
     showCommandPalette: boolean;
@@ -109,12 +117,20 @@ export interface AtlasSettings {
     initiativeMaxCards: number;
     /** Online play: players draw and write on the shared map with a Draw tool of their own. */
     playersDraw: boolean;
-    /** The player window: a finger, a pen or the mouse on its map moves the tokens players see. */
+    /** The player window, while `playersMoveTokens` is on: every token players see can be moved on it, not the party's alone. Atlas Vibe before 0.25 moved tokens there by this switch alone, which `readLocalPlayerView` carries over. */
     touchMovesTokens: boolean;
+    /** Online play: a pin players opened bears a tick on their maps. */
+    tickFoundPins: boolean;
+    /** Online play: the table's log shows a line of a pin players opened. */
+    logFoundPins: boolean;
     /** Online play: players at a closed door may ask the GM to open it. */
     playersOpenDoors: boolean;
     /** Online play: every player sees through every player character's vision; off, each through their own characters' alone. */
     sharedVision: boolean;
+    /** Online play: in a fight players move a token no farther than its speed lets it go in the turn. Absent until the GM switches it on. */
+    limitMoves?: boolean;
+    /** The player window: players move the party's tokens on it, by touch and mouse. Absent until the GM first chooses: off. */
+    playersMoveTokens?: boolean | undefined;
   };
   /** The player view on a TV lying on the table (TrueScale). */
   tableTv: TableTvSettings;
@@ -139,6 +155,7 @@ export const DEFAULT_SETTINGS: AtlasSettings = {
   initiativeDock: 'right',
   initiativeBanner: true,
   initiativeMovesOnTurn: false,
+  initiativePlayersRoll: true,
   experimental: {},
   toolbar: {},
   dungeonGenerator: DEFAULT_DUNGEON_GENERATOR_SETTINGS,
@@ -149,6 +166,7 @@ export const DEFAULT_SETTINGS: AtlasSettings = {
     showNotePreviews: false, // Hide note previews
     showWidgets: true,
     showInitiative: true,
+    showInitiativeNumbers: false,
     showDiceRolls: false,
     showCommandPalette: false, // Hide command palette
     showCursors: false,
@@ -159,6 +177,8 @@ export const DEFAULT_SETTINGS: AtlasSettings = {
     initiativeMaxCards: 0,
     playersDraw: false,
     touchMovesTokens: false,
+    tickFoundPins: true,
+    logFoundPins: true,
     playersOpenDoors: false,
     sharedVision: false,
   },

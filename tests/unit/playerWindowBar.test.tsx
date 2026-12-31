@@ -82,13 +82,29 @@ describe('the player window bar', () => {
     expect(context.service.unfreezeCamera).toHaveBeenCalledOnce();
   });
 
-  it('keeps the pause button but disables it while TrueScale is on', () => {
+  it('offers the pause under TrueScale only where it stops something', () => {
     context.service.isTrueScale.mockReturnValue(true);
-    render(<PlayerWindowBar view={null} />);
-    const freeze = screen.getByRole('button', { name: 'With TrueScale on, pin the players on the frame on your map' });
-    expect(freeze.getAttribute('aria-disabled')).toBe('true');
-    fireEvent.click(freeze);
+    const { unmount } = render(<PlayerWindowBar view={null} />);
+    const pause = screen.getByRole('button', { name: 'With TrueScale on, pin the players on the frame on your map' });
+    expect(pause.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(pause);
     expect(context.service.freezeCamera).not.toHaveBeenCalled();
+    expect(tableControlsStore.getState().paused).toBe(false);
+    unmount();
+    (context.settings as SettingsService).set('localPlayerView', { playersMoveTokens: true });
+    render(<PlayerWindowBar view={null} />);
+    fireEvent.click(screen.getByRole('button', { name: /Pause the player view/ }));
+    expect(tableControlsStore.getState().paused).toBe(true);
+  });
+
+  it('lets players move tokens on the window, and then only on their turn, without online play', () => {
+    render(<PlayerWindowBar view={null} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Table settings' }));
+    const moves = screen.getByRole('switch', { name: 'Players may move tokens' });
+    expect(moves.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(moves);
+    expect((context.settings as SettingsService).get('localPlayerView').playersMoveTokens).toBe(true);
+    expect(screen.getAllByRole('switch', { name: 'Players move only on their turn' })).toHaveLength(1);
   });
 
   it('shows the table\'s controls while an online table runs, without the player window', () => {
@@ -102,7 +118,7 @@ describe('the player window bar', () => {
     fireEvent.click(screen.getByRole('button', { name: /Pause the player view/ }));
     expect(tableControlsStore.getState().paused).toBe(true);
     expect(context.service.freezeCamera).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: /Play: the player view/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Play: the player view follows you again/ }));
     expect(tableControlsStore.getState().paused).toBe(false);
   });
 
@@ -254,13 +270,13 @@ describe('the player window bar', () => {
     expect(context.fullScreen.set).toHaveBeenLastCalledWith(false);
   });
 
-  it('lets players draw on the window only while touch moves tokens', () => {
+  it('lets players draw on the window only while players may move tokens on it', () => {
     const settings = context.settings as SettingsService;
     const { unmount } = render(<PlayerWindowBar view={null} />);
-    expect(screen.getByRole('button', { name: 'Drawing on the player window needs Touch moves tokens' }).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Drawing on the player window needs Players may move tokens' }).getAttribute('aria-disabled')).toBe('true');
     unmount();
 
-    settings.set('localPlayerView', { touchMovesTokens: true });
+    settings.set('localPlayerView', { playersMoveTokens: true });
     render(<PlayerWindowBar view={null} />);
     fireEvent.click(screen.getByRole('button', { name: 'Let players draw on the player window' }));
     expect(context.service.toggleTableDrawing).toHaveBeenCalledTimes(1);

@@ -17,7 +17,7 @@ function fakeWindow(): StreamedWindow & { listeners: number; screens: unknown[];
     tapped: null as { id: string; name: string } | null,
     screens: [] as unknown[],
     setStreamScreen: (screen: unknown) => void fake.screens.push(screen),
-    streamOverlayParts: () => ({ widgets: createDiv(), initiative: createDiv(), dice: createDiv() }),
+    streamOverlayParts: () => ({ widgets: createDiv(), initiative: createDiv(), dice: createDiv(), pause: createDiv() }),
     streamStyles: () => null,
     readStreamImage: () => Promise.resolve(null),
     streamInitiativeScale: () => 1,

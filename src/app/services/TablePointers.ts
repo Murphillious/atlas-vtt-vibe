@@ -2,13 +2,15 @@ import { STEADY_SLACK } from '../annotations/penStroke';
 import { movedPast } from '../input/longPress';
 import type { DrawLook, DrawShapeMode } from '../online/protocol/draw';
 import type { PlayerFrameSource } from './PlayerFrameMirror';
-import { PlayerWindowDrags, type TableStore } from './PlayerWindowDrags';
 import { PlayerWindowStrokes } from './PlayerWindowStrokes';
 import type { Point } from './playerWindowPoint';
+import type { TableStore } from './tableStore';
 
 export interface TablePointerInputs {
-  /** Whether presses move tokens and draw at all (the player view's setting). */
+  /** Whether presses draw and tap pins at all (the player view's setting). */
   enabled(): boolean;
+  /** Whether a press at `at` takes a token (`PlayerTokenMoves`): it then is the token's, and draws and taps nothing. */
+  takesToken?(at: Point): boolean;
   /** The view whose scene players are shown. */
   source(): PlayerFrameSource | null;
   /** Whether a press on the bare map draws a line (the GM allows it and the pencil is on). */
@@ -21,8 +23,6 @@ export interface TablePointerInputs {
   shape?(): DrawShapeMode;
   /** What a press takes away at a world point, within `reach` world pixels, in place of drawing; null or absent while presses draw. */
   eraser?(): ((at: Point, reach: number) => void) | null;
-  setTimer(run: () => void, ms: number): number;
-  clearTimer(timer: number): void;
 }
 
 /** A pin players are shown, as a tap on it names it. */
@@ -37,9 +37,9 @@ const ERASE_REACH = 14;
 /** How far from a pin a fingertip may come down and still mean it, in pixels of the glass. */
 const PIN_REACH = 24;
 
-/** What a pointer holds: a token, a line or a pin it came down on, from where, and whether it has left that place yet. */
+/** What a pointer holds: a line or a pin it came down on, from where, and whether it has left that place yet. */
 interface Held {
-  readonly kind: 'token' | 'line' | 'pin' | 'erase';
+  readonly kind: 'line' | 'pin' | 'erase';
   /** What the pointer takes away where it goes (`kind` erase). */
   readonly erase?: (at: Point, reach: number) => void;
   /** The pin it came down on (`kind` pin). */
@@ -48,30 +48,29 @@ interface Held {
   readonly pressed: Point;
   /** How much of the map one pixel of the glass shows under this pointer, in world pixels. */
   readonly glass: number;
-  /** A press that never leaves its place is a tap: it moves nothing, draws nothing and leaves no undo step. */
+  /** A press that never leaves its place is a tap: it draws nothing and leaves no undo step. */
   dragging: boolean;
 }
 
 /**
- * What presses on the players' picture do, wherever the picture stands: in the player window or
- * streamed to a board. A pointer that comes down on a token players see takes it, and the token
- * follows it until it lets go (`PlayerWindowDrags`); one that comes down on the bare map draws a
+ * What presses on the players' picture do besides moving tokens, wherever the picture stands: in the
+ * player window or streamed to a board. A pointer that comes down on a token it may take is the
+ * token's (`PlayerTokenMoves`) and does nothing here; one that comes down on the bare map draws a
  * line while the pencil is on (`PlayerWindowStrokes`), and does nothing otherwise. One that comes
  * down on a pin players are shown and lets go in place has tapped it (`up` names the pin), and
  * draws nothing. Pointers are
  * told by map position, so whoever hears them turns their own glass into the map first. Several
- * pointers act at once, each on its own token or line.
+ * pointers act at once, each on its own line.
  */
 export class TablePointers {
   private readonly held = new Map<number, Held>();
-  private drags: PlayerWindowDrags | null = null;
   private strokes: PlayerWindowStrokes | null = null;
   private store: TableStore | null = null;
   private source: PlayerFrameSource | null = null;
 
   constructor(private readonly inputs: TablePointerInputs) {}
 
-  /** A pointer came down at `at`, where one pixel of its glass shows `glass` world pixels; true where it took a token or began a line. */
+  /** A pointer came down at `at`, where one pixel of its glass shows `glass` world pixels; true where it took a pin or began a line. */
   down(pointer: number, at: Point, glass: number): boolean {
     if (!this.inputs.enabled() || this.held.has(pointer)) return false;
     const source = this.inputs.source();
@@ -79,14 +78,11 @@ export class TablePointers {
     if (!source || !store) return false;
     this.scene(store, source);
     const drawsOnly = this.inputs.drawsOnly?.() === true;
-    const tokenId = drawsOnly ? null : source.playerTokenAt?.(at.x, at.y) ?? null;
+    if (!drawsOnly && this.inputs.takesToken?.(at) === true) return false;
     let kind: Held['kind'];
     const erase = this.inputs.eraser?.() ?? null;
-    const pin = tokenId === null && !drawsOnly ? source.playerPinAt?.(at.x, at.y, PIN_REACH * glass) ?? null : null;
-    if (tokenId !== null) {
-      if (this.drags?.press(pointer, tokenId, at) !== true) return false;
-      kind = 'token';
-    } else if (pin !== null) {
+    const pin = drawsOnly ? null : source.playerPinAt?.(at.x, at.y, PIN_REACH * glass) ?? null;
+    if (pin !== null) {
       kind = 'pin';
     } else if (erase !== null) {
       erase(at, ERASE_REACH * glass);
@@ -114,12 +110,11 @@ export class TablePointers {
     const slop = held.kind === 'pin' ? PIN_REACH : undefined;
     held.dragging ||= places.some((place) => movedPast(onGlass(held.pressed), onGlass(place), slop));
     if (!held.dragging) return;
-    if (held.kind === 'token') this.drags?.move(pointer, last);
-    else if (held.kind === 'line') this.strokes?.move(pointer, places);
+    if (held.kind === 'line') this.strokes?.move(pointer, places);
   }
 
   /**
-   * The pointer let go at `at`; null where it was lost, which puts a token back and leaves no line.
+   * The pointer let go at `at`; null where it was lost, which leaves no line.
    * Returns the pin it tapped: one it came down on and never left.
    */
   up(pointer: number, at: Point | null): TappedPin | null {
@@ -129,15 +124,12 @@ export class TablePointers {
     const kept = at !== null && held.dragging && this.inputs.source() === held.source;
     if (held.kind === 'erase') return null;
     if (held.kind === 'pin') return at !== null && !held.dragging && this.inputs.source() === held.source ? held.pin ?? null : null;
-    if (held.kind === 'token') {
-      if (kept) this.drags?.release(pointer, at);
-      else this.drags?.cancel(pointer);
-    } else if (kept) this.strokes?.release(pointer);
+    if (kept) this.strokes?.release(pointer);
     else this.strokes?.cancel(pointer);
     return null;
   }
 
-  /** Whether `pointer` holds a token or draws a line. */
+  /** Whether `pointer` holds a pin or draws a line. */
   holds(pointer: number): boolean {
     return this.held.has(pointer);
   }
@@ -155,30 +147,20 @@ export class TablePointers {
 
   stop(): void {
     this.cancelAll();
-    this.drags?.stop();
-    this.drags = null;
     this.strokes = null;
     this.store = null;
     this.source = null;
   }
 
-  /** The drags and lines of the scene players are shown: another scene's store gets its own, and the last one's end. */
+  /** The lines of the scene players are shown: another scene's store gets its own, and the last one's end. */
   private scene(store: TableStore, source: PlayerFrameSource): void {
     this.source = source;
     if (this.store === store) return;
     this.cancelAll();
-    this.drags?.stop();
     this.store = store;
     this.strokes = new PlayerWindowStrokes(store, {
       mapSize: () => this.source?.getMapSize?.() ?? null,
       show: (strokes) => this.source?.showTableStrokes?.(strokes),
-    });
-    this.drags = new PlayerWindowDrags(store, {
-      mapSize: () => this.source?.getMapSize?.() ?? null,
-      showRulers: (starts) => this.source?.showTableDrags?.(starts),
-      now: () => Date.now(),
-      setTimer: (run, ms) => this.inputs.setTimer(run, ms),
-      clearTimer: (timer) => this.inputs.clearTimer(timer),
     });
   }
 }

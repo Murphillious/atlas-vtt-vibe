@@ -37,13 +37,15 @@ it('updates every supported setting and follows settings changed elsewhere', () 
   expect(screen.getByText('Note previews are not shared with the player window.')).toBeTruthy();
 });
 
-it('offers Touch moves tokens for the player window, off until the GM switches it on, and says what it does', () => {
+it('offers The table moves every token once players may move tokens on the player window, off until the GM switches it on, and says what it does', () => {
   context.settings = new SettingsService({} as never);
   const settings = context.settings as SettingsService;
   render(<PlayerViewSettingsPanel />);
-  const toggle = screen.getByRole('switch', { name: 'Touch moves tokens' });
+  expect(screen.queryByRole('switch', { name: 'The table moves every token' })).toBeNull();
+  act(() => settings.set('localPlayerView', { playersMoveTokens: true }));
+  const toggle = screen.getByRole('switch', { name: 'The table moves every token' });
   expect(toggle.getAttribute('aria-checked')).toBe('false');
-  expect(screen.getByText(/a finger on the player window drags any token players can see/)).toBeTruthy();
+  expect(screen.getByText(/a finger or the mouse on the player window drags any token players can see/)).toBeTruthy();
   fireEvent.click(toggle);
   expect(settings.get('localPlayerView').touchMovesTokens).toBe(true);
   act(() => settings.set('localPlayerView', { touchMovesTokens: false }));
@@ -71,6 +73,18 @@ it('offers Players may draw off until the GM switches it on, and says what it do
   fireEvent.click(toggle);
   expect(settings.get('localPlayerView').playersDraw).toBe(true);
   expect(screen.getByRole('switch', { name: 'Players may draw' }).getAttribute('aria-checked')).toBe('true');
+});
+
+it('ticks and logs opened pins until the GM switches either off', () => {
+  context.settings = new SettingsService({} as never);
+  const settings = context.settings as SettingsService;
+  render(<PlayerViewSettingsPanel />);
+  for (const [name, key] of [['Tick opened pins', 'tickFoundPins'], ['Log opened pins', 'logFoundPins']] as const) {
+    const toggle = screen.getByRole('switch', { name });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(toggle);
+    expect(settings.get('localPlayerView')[key]).toBe(false);
+  }
 });
 
 const audienceOf = (name: string): HTMLElement => screen.getByRole('radiogroup', { name: `Who players see ${name} on` });

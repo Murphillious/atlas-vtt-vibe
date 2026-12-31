@@ -1,9 +1,12 @@
-import { Container, Graphics, Sprite, Texture } from 'pixi.js';
+import { Container, Texture } from 'pixi.js';
 import type { TokenEntity } from '../../../types';
 import type { TokenPerception } from '../../../vision/tokenPerception';
 import { HIDDEN_TOKEN_ALPHA } from '../../playerSafeFrame';
+import type { MovingPictures } from '../../token-renderer/look/movingPictures';
+import { TokenLookDrawing } from '../../token-renderer/look/TokenLookDrawing';
+import { lookSource } from '../../../tokenLooks/lookSource';
+import { sharedFootprint } from '../../../tokenLooks/companionLook';
 import { getTokenRingOuterDiameter, tokenArtBox } from '../../token-renderer/tokenRingMetrics';
-import { loadedTokenRingTexture, loadTokenRingTexture } from '../../token-renderer/tokenRingTexture';
 import { computeTokenPixelSize, computeTokenStrokeWidth } from '../../token-renderer/tokenSizing';
 import { destroyTree } from '../../utils/destroyTree';
 
@@ -12,12 +15,16 @@ export interface TokenArt {
   hold(imagePath: string): BelowArtHold;
   /** What other plugins draw on single tokens (`TokenOverlays`), where the view has any; `redraw` is called when it changed. */
   looks?(redraw: () => void): BelowLooks;
+  /** Plays the moving rings and effects of looks; without it their stills show. */
+  readonly movingPictures?: MovingPictures;
 }
 
-/** A plugin's look on the tokens below: its layers in a token's `group`, by its `art` and a ring `diameter` wide. */
+/**
+ * A plugin's look on the tokens below: its layers in a token's `group`, turned and sized by its `art` and a ring
+ * `diameter` wide, and Atlas' ring left out where the plugin draws its own.
+ */
 export interface BelowLooks {
-  draw(group: Container, token: TokenEntity, art: Container, diameter: number): void;
-  hidesRing(token: TokenEntity): boolean;
+  draw(group: Container, token: TokenEntity, art: { readonly rotation: number; readonly width: number }, diameter: number): void;
   /** How much of the ring's diameter the token's framed art fills, or null for the disc inside Atlas' ring. */
   artShare(token: TokenEntity): number | null;
   destroy(): void;
@@ -27,19 +34,22 @@ export interface BelowLooks {
 interface BelowArtHold {
   readonly texture: Promise<Texture>;
   setSeen(seen: boolean): void;
+  onReplaced(listener: ((texture: Texture) => void) | null): void;
   release(): void;
 }
 
 interface Shown {
   token: TokenEntity;
+  /** The token whose look is drawn: an earlier one while the next one's art is on its way, since a look changes with its art. */
+  worn: TokenEntity;
   group: Container;
-  art: Sprite;
-  mask: Graphics;
-  ring: Sprite;
-  /** The art this token holds, and the load that brings it. */
-  path: string;
+  drawing: TokenLookDrawing;
+  /** The token's own art as drawn, and the hold that keeps it from being destroyed while it is. */
+  art: Texture;
   hold: BelowArtHold | null;
-  load: number;
+  /** The art asked for last, and its hold until that art is drawn. */
+  path: string;
+  next: BelowArtHold | null;
 }
 
 /** How a token below shows in the picture being drawn: not at all, or at an opacity. */
@@ -55,8 +65,8 @@ export function tokenLook(perception: TokenPerception | null): (token: TokenEnti
 
 /**
  * The tokens of a level below the view, as its picture through the view's openings draws them:
- * their art in its circle with its ring (unframed art whole) and what other plugins draw on them (`BelowLooks`), at its size, turn and place in the order, and nothing else
- * (no name, bars or controls), never hit-tested. Which of them show is the picture's (`show`).
+ * their look as the map draws it (`TokenLookDrawing`) and what other plugins draw on them (`BelowLooks`), at its size, turn and place in the order, and nothing else
+ * (no name, bars, controls or glass), never hit-tested. Which of them show is the picture's (`show`).
  */
 export class BelowTokens {
   readonly view = new Container({ label: 'tokens-below', sortableChildren: true, eventMode: 'none', interactiveChildren: false });
@@ -64,8 +74,16 @@ export class BelowTokens {
   private tokens: Record<string, TokenEntity> | null = null;
   private cellSize = 0;
   private ringScale = 1;
-  private loads = 0;
   private readonly looks: BelowLooks | null;
+  private readonly stopFollowingLooks = lookSource.onChange((change) => {
+    let redrawn = false;
+    for (const shown of this.shown.values()) {
+      if (!change.touches(shown.worn)) continue;
+      this.draw(shown);
+      redrawn = true;
+    }
+    if (redrawn) this.onArt();
+  });
 
   constructor(private readonly art: TokenArt, private readonly onArt: () => void) {
     this.looks = art.looks?.(() => this.drawLooks()) ?? null;
@@ -73,10 +91,7 @@ export class BelowTokens {
 
   /** A plugin changed what it draws on tokens, or a picture of it arrived: every token below wears it anew. */
   private drawLooks(): void {
-    for (const shown of this.shown.values()) {
-      this.fitArt(shown);
-      this.drawRing(shown);
-    }
+    for (const shown of this.shown.values()) this.draw(shown);
     this.onArt();
   }
 
@@ -120,22 +135,25 @@ export class BelowTokens {
   /** Lets go of every token and of the art each holds. */
   destroy(): void {
     this.looks?.destroy();
+    this.stopFollowingLooks();
     for (const [id, shown] of this.shown) this.remove(id, shown);
     destroyTree(this.view);
   }
 
   private add(token: TokenEntity): Shown {
     const group = new Container({ label: 'token-below' });
-    const art = new Sprite(Texture.EMPTY);
-    art.anchor.set(0.5);
-    const mask = new Graphics();
-    art.mask = mask;
-    const ring = new Sprite(Texture.EMPTY);
-    ring.label = 'token-below-ring';
-    ring.anchor.set(0.5);
-    group.addChild(mask, art, ring);
+    const drawing = new TokenLookDrawing(() => {
+      // Drawn again by itself, its ring is a new one and may lie elsewhere.
+      const shown = this.shown.get(token.id);
+      if (shown) this.wearLooks(shown);
+      this.onArt();
+    });
+    // As the token's art below: the frame its ring is at, asking for none.
+    if (this.art.movingPictures) drawing.motion.play(this.art.movingPictures);
+    drawing.motion.setSeen(false);
+    group.addChild(drawing.behind, drawing.front);
     this.view.addChild(group);
-    const shown: Shown = { token, group, art, mask, ring, path: '', hold: null, load: 0 };
+    const shown: Shown = { token, worn: token, group, drawing, art: Texture.EMPTY, hold: null, path: '', next: null };
     this.shown.set(token.id, shown);
     return shown;
   }
@@ -144,79 +162,78 @@ export class BelowTokens {
     shown.token = token;
     shown.group.position.set(token.x, token.y);
     shown.group.zIndex = token.layer ?? 0;
-    shown.art.rotation = ((token.rotation ?? 0) * Math.PI) / 180;
-    shown.ring.rotation = shown.art.rotation;
-    this.fitArt(shown);
-    this.drawRing(shown);
     const path = token.imagePath ?? '';
-    if (path !== shown.path || shown.load === 0) this.load(shown, path);
+    if (path !== shown.path || (!shown.hold && !shown.next)) this.load(shown, path);
+    // Art that is here comes a moment later all the same, and a picture may be drawn before that
+    if (!shown.hold || !shown.next) shown.worn = token;
+    this.draw(shown);
   }
 
-  /** The art as the map draws it (`syncTokenArtwork`): in its circle when framed, whole and proportional to the ring's outer edge when not. */
-  private fitArt(shown: Shown): void {
-    const { art, mask, token } = shown;
-    const framed = token.showRing !== false;
-    const size = computeTokenPixelSize(this.cellSize, token.size || 1);
+  /** The look as the map draws it (`syncTokenArtwork`), without the glass. */
+  private draw(shown: Shown): void {
+    const { token, worn } = shown;
+    const look = lookSource.shownLook(worn);
+    // A companion's own ring leaves framed art more or less room than Atlas' does.
+    const share = look.ring ? this.looks?.artShare(token) : undefined;
+    shown.drawing.draw({
+      look,
+      ...sharedFootprint(computeTokenPixelSize(this.cellSize, token.size || 1), computeTokenStrokeWidth(this.cellSize), this.ringScale, share),
+      ringScale: this.ringScale,
+      colour: look.colour,
+      art: shown.art,
+      rotation: ((token.rotation ?? 0) * Math.PI) / 180,
+    });
+    this.wearLooks(shown);
+  }
+
+  /** What other plugins draw on the token (`BelowLooks`), over and under the look just drawn. */
+  private wearLooks(shown: Shown): void {
+    const drawn = shown.drawing.drawn;
+    if (!this.looks || !drawn) return;
+    const size = computeTokenPixelSize(this.cellSize, shown.token.size || 1);
     const stroke = computeTokenStrokeWidth(this.cellSize);
-    const ring = getTokenRingOuterDiameter(size * this.ringScale, stroke, this.ringScale);
-    const share = framed ? this.looks?.artShare(token) ?? null : null;
-    const disc = share === null ? size : ring * share;
-    const box = tokenArtBox(disc, stroke, framed, art.texture.width, art.texture.height);
-    art.width = box.width;
-    art.height = box.height;
-    mask.clear().circle(0, 0, disc / 2).fill({ color: 0xffffff });
-    art.mask = framed ? mask : null;
-    mask.visible = framed;
-    this.looks?.draw(shown.group, token, art, ring);
+    const width = drawn.look.ring ? drawn.diameter : tokenArtBox(size, stroke, false, shown.art.width, shown.art.height).width;
+    this.looks.draw(shown.group, shown.token, { rotation: drawn.rotation, width }, shown.drawing.footprintRing ?? getTokenRingOuterDiameter(size, stroke));
   }
 
-  /** The ring the map draws around the token (`SpriteFactory.createTokenRing`): its texture, tinted, white without a colour. */
-  private drawRing(shown: Shown): void {
-    const { ring, token } = shown;
-    const texture = loadedTokenRingTexture();
-    ring.visible = token.showRing !== false && texture !== null && this.looks?.hidesRing(token) !== true;
-    if (token.showRing === false) return;
-    if (!texture) {
-      void loadTokenRingTexture().then((loaded) => {
-        if (!loaded || ring.destroyed) return;
-        this.drawRing(shown);
-        this.onArt();
-      });
-      return;
-    }
-    const size = computeTokenPixelSize(this.cellSize, token.size || 1) * this.ringScale;
-    ring.texture = texture;
-    ring.width = ring.height = getTokenRingOuterDiameter(size, computeTokenStrokeWidth(this.cellSize), this.ringScale);
-    const tint = Number.parseInt((token.ringColor || '#ffffff').replace('#', ''), 16);
-    ring.tint = Number.isFinite(tint) ? tint : 0xffffff;
-  }
-
-  /** Takes the art of `path` for the token, letting go of what it held; a later load wins over an earlier one still on its way. */
+  /** Asks for the art of `path`, keeping the art drawn until it is there; a later load wins over an earlier one still on its way. */
   private load(shown: Shown, path: string): void {
-    shown.hold?.release();
+    shown.next?.release();
     shown.path = path;
     // A picture drawn now and then: it shows the frame a video is at and asks for none.
-    shown.hold = this.art.hold(path);
-    shown.hold.setSeen(false);
-    const load = ++this.loads;
-    shown.load = load;
-    void shown.hold.texture.then((texture) => {
-      if (shown.load !== load || shown.art.destroyed) return;
-      shown.art.texture = texture;
-      // The texture changed the art's size: the token's size again.
-      this.fitArt(shown);
-      this.onArt();
+    const next = this.art.hold(path);
+    next.setSeen(false);
+    shown.next = next;
+    void next.texture.then((texture) => {
+      if (shown.next !== next) return;
+      shown.next = null;
+      this.showArt(shown, next, texture);
     }).catch((error: unknown) => {
       console.warn('[BelowTokens] A token\'s art could not be loaded:', error);
     });
   }
 
+  /** Draws `texture`, which `hold` keeps, and only then lets go of the art drawn before. */
+  private showArt(shown: Shown, hold: BelowArtHold, texture: Texture): void {
+    const previous = shown.hold;
+    shown.hold = hold;
+    shown.art = texture;
+    shown.worn = shown.token;
+    hold.onReplaced((replaced) => {
+      shown.art = replaced;
+      this.draw(shown);
+      this.onArt();
+    });
+    this.draw(shown);
+    this.onArt();
+    previous?.release();
+  }
+
   private remove(id: string, shown: Shown): void {
     this.shown.delete(id);
-    shown.hold?.release();
-    shown.hold = null;
-    shown.load = -1;
-    shown.art.mask = null;
+    shown.drawing.destroy();
     destroyTree(shown.group);
+    for (const hold of [shown.hold, shown.next]) hold?.release();
+    shown.hold = shown.next = null;
   }
 }

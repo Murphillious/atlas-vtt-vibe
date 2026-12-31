@@ -3,8 +3,10 @@ import type { DiceRollResult } from '../types/diceTypes';
 import { nameShownToPlayers } from '../pixi/token-renderer/nameplateVisibility';
 import { tokenDisplayName } from '../pixi/token-renderer/tokenDisplayName';
 import type { PreparedDiceRoll, RollSourcePresentation } from '../react/components/dice/diceSourcePresentation';
-import type { PortraitLook } from '../packages/components/shared/TokenPortrait';
 import type { TokenEntity } from '../types';
+import { textForPlayers } from './noteText/noteText';
+import { unnamedRoll } from '../tools/unnamedRoll';
+import type { LookSubject } from '../tokenLooks/lookSource';
 
 /** A token the players' picture shows, as a roll may name it: plain data read from the map. */
 export interface ShownRollToken {
@@ -15,6 +17,8 @@ export interface ShownRollToken {
   readonly imagePath: string | undefined;
   readonly showRing: boolean;
   readonly ringColor: string | undefined;
+  /** The token its portrait's look is resolved from, where the roll is shown beside the GM's map (the player window). */
+  readonly token?: LookSubject;
 }
 
 /** What a token shows of itself wherever it is named: its name, artwork and ring. */
@@ -47,19 +51,14 @@ export interface PlayerRollView {
   showNames: boolean;
   /** A displayable address of a vault image, or null when it cannot be shown. */
   imageSrc(path: string): string | null;
-  /**
-   * What other plugins draw on the token (`portraitLookOf`), where this view can show their pictures: the window
-   * beside the GM's can, a device cannot. Fixed with the roll, as its portrait is.
-   */
-  look?(token: { id: string; imagePath: string; ringColor: string | undefined; showRing: boolean }): PortraitLook | undefined;
 }
 
 /**
  * A roll as the player window shows it. It names its token, with the token's name and
  * picture on the map and the ability rolled, only when its origin names that token and
  * the shown scene shows it. Otherwise players see the dice and the total and nothing of
- * who rolled, nor what for unless its roller wrote that for the table (a toolbar roll's name). The roll itself is never changed: the GM's window and the log
- * keep it whole.
+ * who rolled, nor what for (`unnamedRoll`) unless its roller wrote that for the table (a toolbar roll's name). A comment of
+ * the GM's in the ability is left out. The roll itself is never changed: the GM's window and the log keep it whole.
  */
 export function rollForPlayers(
   result: DiceRollResult,
@@ -70,19 +69,18 @@ export function rollForPlayers(
   const source = result.source;
   if (!source) return { result, sourcePresentation: null };
   const shown = origin && source.tokenId && origin.tokenId === source.tokenId ? scene?.shownToken(origin) ?? null : null;
-  // A toolbar roll's name is what its roller wrote for the table (a player's "Longsword"), never a statblock's ability.
-  const ability = shown || source.type === 'toolbar' ? source.abilityName : undefined;
+  const told = shown ? result : unnamedRoll(result);
+  const ability = textForPlayers(told.source?.abilityName ?? '', 'a roll');
   return {
-    result: { ...result, source: ability ? { type: source.type, abilityName: ability } : { type: source.type } },
-    sourcePresentation: shown && source.tokenId ? presentationOf(shown, source.tokenId, view) : null,
+    result: { ...told, source: ability ? { type: source.type, abilityName: ability } : { type: source.type } },
+    sourcePresentation: shown ? presentationOf(shown, view) : null,
   };
 }
 
-function presentationOf(shown: ShownRollToken, tokenId: string, view: PlayerRollView): RollSourcePresentation {
+function presentationOf(shown: ShownRollToken, view: PlayerRollView): RollSourcePresentation {
   const src = shown.imagePath ? view.imageSrc(shown.imagePath) : null;
-  const look = shown.imagePath ? view.look?.({ id: tokenId, imagePath: shown.imagePath, ringColor: shown.ringColor, showRing: shown.showRing }) : undefined;
   return {
     name: nameShownToPlayers(shown.name, shown, shown.mapShowsNameplates, view.showNames),
-    avatar: src ? { src, showRing: shown.showRing, ringColor: shown.ringColor, ...(look ? { look } : {}) } : null,
+    avatar: src ? { src, showRing: shown.showRing, ringColor: shown.ringColor, ...(shown.token && { token: shown.token }) } : null,
   };
 }

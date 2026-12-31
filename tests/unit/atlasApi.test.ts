@@ -13,13 +13,13 @@ const apps: App[] = [];
 afterEach(() => {
   appearanceSettings.clear();
   tokenOverlays.clear();
+  tokenMenuItems.clear();
   for (const app of apps.splice(0)) TemplateLibrary.release(app);
   tokenLooks.clear();
-  tokenMenuItems.clear();
 });
 
 it('adds what another plugin hands in until it takes it back, and ignores what is not one', () => {
-  const api = createAtlasApi({} as never, () => null, '1.0.0');
+  const api = createAtlasApi({} as never, () => ({}) as never, '1.0.0');
   const remove = api.tokens.addOverlay({ image: 'data:image/png;base64,AA', span: 1.3 });
   expect(tokenOverlays.list()).toEqual([{ image: 'data:image/png;base64,AA', span: 1.3 }]);
   remove();
@@ -37,7 +37,7 @@ it('adds what another plugin hands in until it takes it back, and ignores what i
   removeSetting();
   expect(appearanceSettings.list()).toEqual([]);
   expect(Object.isFrozen(api) && Object.isFrozen(api.tokens) && Object.isFrozen(api.statblocks) && Object.isFrozen(api.collections) && Object.isFrozen(api.libraryTokens) && Object.isFrozen(api.assetManager) && Object.isFrozen(api.views)).toBe(true);
-  expect(api.apiVersion).toEqual({ major: 0, minor: 6 });
+  expect(api.apiVersion).toEqual({ major: 0, minor: 3 });
   expect(api.apiVersion).toBe(API_VERSION);
 });
 
@@ -73,6 +73,13 @@ it('does nothing once Atlas unloaded', async () => {
   expect(api.collections.defaultId()).toBeNull();
   await expect(api.collections.createWithDialog()).resolves.toBeNull();
   expect(api.gameSystems.list()).toEqual([]);
+  api.tokens.addMenuItem({ title: 'Late', onClick: () => undefined });
+  api.tokens.addOverlay({ image: 'data:image/png;base64,AA', span: 1 });
+  api.appearance.addSetting(() => undefined);
+  expect([tokenMenuItems.list(), tokenOverlays.list(), appearanceSettings.list()]).toEqual([[], [], []]);
+  expect(api.tokens.list()).toEqual([]);
+  expect(api.tokens.cellSize()).toBeNull();
+  expect(() => { api.tokens.onChange(() => undefined)(); api.tokens.place([]); api.tokens.setColour(['t'], null); }).not.toThrow();
   await expect(api.libraryTokens.remove(['token-1'])).resolves.toBeUndefined();
   await expect(api.libraryTokens.create({ collectionId: 'c', name: 'n', image: new ArrayBuffer(8) })).rejects.toThrow('unloaded');
   await expect(api.libraryTokens.update('t', { name: 'n' })).rejects.toThrow('unloaded');
@@ -95,6 +102,10 @@ function atlasPlugin(): { plugin: Plugin & { api?: AtlasApi | undefined }; trigg
     unload: () => { for (const callback of unloads.splice(0)) callback(); },
   };
 }
+
+it('announces itself under the names plugins in users\' vaults listen for', () => {
+  expect([API_READY_EVENT, API_UNLOAD_EVENT]).toEqual(['atlas-vtt:api-ready', 'atlas-vtt:api-unload']);
+});
 
 it('announces the API once the layout is ready, while Atlas runs', () => {
   const atlas = atlasPlugin();

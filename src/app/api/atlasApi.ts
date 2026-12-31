@@ -12,11 +12,20 @@ import { gameSystemSummaries } from './apiGameSystems';
 import { createMap } from './apiMaps';
 import { tokenRing } from './apiTokenRing';
 import { createToken, listTokens, removeTokens, updateToken } from './apiTokens';
-import type { AssetManagerShow, AssetManagerTabId, AtlasApi, BookProvider, BookSummary, CollectionSummary, DiceRollOptions, GameSystemSummary, Remove, SettingMount, TemplateSummary, TokenLooks, TokenLookSource, TokenMenuItem, TokenOverlay } from './apiTypes';
+import { addRing, defaultRingId, listRings, removeRing, updateRing } from './apiRings';
+import { setTokenColour } from './apiTokenColour';
+import { measureRingPicture } from '../ringPanel/import/ringMeasurer';
+import type { Measure } from '../ringPanel/import/importRings';
+import { RingLibrary } from '../services/rings/RingLibrary';
+import type { AssetManagerShow, AssetManagerTabId, AtlasApi, BookProvider, CompanionSignIn, BookSummary, CollectionSummary, DiceRollOptions, GameSystemSummary, Remove, SettingMount, TemplateSummary, PlaceOptions, TokenHandle, TokenLooks, TokenLookSource, TokenMenuItem, TokenMove, TokenOverlay } from './apiTypes';
 import { AtlasUnloaded, type Running } from './apiRunning';
-import { API_VERSION } from './apiVersion';
+import { API_VERSION, CURRENT_API } from './apiVersion';
+import { signInCompanion } from './apiCompanions';
+import { companions } from '../updates/companions/CompanionRegistry';
 import { rollPieces } from '../tools/textRolls';
 import { appearanceSettings, tokenLooks, tokenMenuItems, tokenOverlays } from './extensionPoints';
+import { portraitCompanionLooks } from '../pixi/token-renderer/companionLooks';
+import { installCompanionLooks } from '../tokenLooks/companionLook';
 import { INERT_SHEET, releaseStatblockSheets, showStatblockSheet } from './statblockSheet';
 import { createTokenAccess, releaseMapWatches } from './tokenAccess';
 import { overlayHost, releaseOverlayHosts, type OpenStartPage } from './viewOverlay';
@@ -25,6 +34,7 @@ export const API_READY_EVENT = 'atlas-vtt:api-ready';
 export const API_UNLOAD_EVENT = 'atlas-vtt:api-unload';
 
 const nothing: Remove = () => undefined;
+const NO_LOOKS: TokenLooks = Object.freeze({ remove: nothing, refresh: nothing });
 
 /** The app while Atlas runs; null once it unloaded, when every call does nothing. */
 export type ApiApp = () => App | null;
@@ -36,6 +46,8 @@ export interface AtlasHosts {
   readonly openAssetManager: OpenAssetManager;
   readonly openStartPage: OpenStartPage;
   readonly rollOffMap?: RollOffMap;
+  /** Finds a ring picture's opening; the worker Atlas's import uses where left out. */
+  readonly measureRing?: Measure;
 }
 
 const resolvedNull = (): Promise<null> => Promise.resolve(null);
@@ -45,6 +57,26 @@ const { freeze } = Object;
 const NO_HOSTS: AtlasHosts = { openAssetManager: () => undefined, openStartPage: resolvedNull };
 
 const unloaded = (): Promise<never> => Promise.reject(new AtlasUnloaded());
+
+/** What plugins follow through `rings.onChange`, stopped when Atlas unloads. */
+const ringWatches = new Set<Remove>();
+
+/** Calls `listener` on every change of the rings; an error it throws is reported and harms nothing else. */
+function watchRings(app: App, listener: unknown): Remove {
+  if (typeof listener !== 'function') return nothing;
+  const stopLibrary = RingLibrary.forApp(app).onChange(() => {
+    try {
+      (listener as () => void)();
+    } catch (error) {
+      console.error('[AtlasApi] A listener of rings.onChange failed:', error);
+    }
+  });
+  const stop = (): void => {
+    if (ringWatches.delete(stop)) stopLibrary();
+  };
+  ringWatches.add(stop);
+  return stop;
+}
 
 /** An overlay as another plugin hands it in, copied so it cannot change under Atlas; `null` when it is not one. */
 function readOverlay(value: unknown): TokenOverlay | null {
@@ -56,13 +88,13 @@ function readOverlay(value: unknown): TokenOverlay | null {
 }
 
 /** A menu row as another plugin hands it in, copied so it cannot change under Atlas; `null` when it is not one. */
-function readMenuItem<T extends { title: string; icon?: string; onClick: (...args: never[]) => void }>(value: T): T | null {
+function readMenuItem(value: unknown): TokenMenuItem | null {
   if (typeof value !== 'object' || value === null) return null;
   const title: unknown = Reflect.get(value, 'title');
   const icon: unknown = Reflect.get(value, 'icon');
   const onClick: unknown = Reflect.get(value, 'onClick');
   if (typeof title !== 'string' || title.trim() === '' || typeof onClick !== 'function') return null;
-  return freeze({ title, onClick, ...(typeof icon === 'string' && icon !== '' ? { icon } : {}) }) as T;
+  return freeze({ title, onClick: onClick as TokenMenuItem['onClick'], ...(typeof icon === 'string' && icon !== '' ? { icon } : {}) });
 }
 
 function templateSummaries(app: App): readonly TemplateSummary[] {
@@ -98,28 +130,41 @@ export function createAtlasApi(app: App, running: ApiApp, atlasVersion: string, 
   const tokenAccess = createTokenAccess(app);
   return freeze({
     apiVersion: API_VERSION,
+    currentApi: CURRENT_API,
     atlasVersion,
+    companions: freeze({
+      signIn: whileRunning(running, (): Remove => nothing, (running, companion: CompanionSignIn) => signInCompanion(running, companion)),
+    }),
     appearance: freeze({
-      addSetting: (mount: SettingMount): Remove => (typeof mount === 'function' ? appearanceSettings.add(mount) : nothing),
+      addSetting: whileRunning(running, (): Remove => nothing, (_app, mount: SettingMount) => (typeof mount === 'function' ? appearanceSettings.add(mount) : nothing)),
     }),
     tokens: freeze({
-      addOverlay: (overlay: TokenOverlay): Remove => {
+      addOverlay: whileRunning(running, (): Remove => nothing, (_app, overlay: TokenOverlay) => {
         const read = readOverlay(overlay);
         return read ? tokenOverlays.add(read) : nothing;
-      },
-      addLook: (source: TokenLookSource): TokenLooks => {
+      }),
+      addLook: whileRunning(running, (): TokenLooks => NO_LOOKS, (_app, source: TokenLookSource) => {
         const remove = typeof source === 'function' ? tokenLooks.add(source) : nothing;
-        return Object.freeze({ remove, refresh: () => { if (tokenLooks.list().includes(source)) tokenLooks.changed(); } });
-      },
-      addMenuItem: (item: TokenMenuItem): Remove => {
+        return freeze({ remove, refresh: () => { if (tokenLooks.list().includes(source)) tokenLooks.changed(); } });
+      }),
+      addMenuItem: whileRunning(running, (): Remove => nothing, (_app, item: TokenMenuItem) => {
         const read = readMenuItem(item);
         return read ? tokenMenuItems.add(read) : nothing;
-      },
-      list: tokenAccess.list,
-      cellSize: tokenAccess.cellSize,
-      onChange: tokenAccess.onChange,
-      place: tokenAccess.place,
-      setFloor: tokenAccess.setFloor,
+      }),
+      list: whileRunning(running, (): readonly TokenHandle[] => freeze([]), () => tokenAccess.list()),
+      cellSize: whileRunning(running, () => null, () => tokenAccess.cellSize()),
+      onChange: whileRunning(running, (): Remove => nothing, (_app, listener: () => void) => tokenAccess.onChange(listener)),
+      place: whileRunning(running, () => undefined, (_app, moves: readonly TokenMove[], options?: PlaceOptions) => tokenAccess.place(moves, options)),
+      setColour: whileRunning(running, () => undefined, setTokenColour),
+      setFloor: whileRunning(running, () => undefined, (_app, ids: readonly string[], floor: boolean) => tokenAccess.setFloor(ids, floor)),
+    }),
+    rings: freeze({
+      list: whileRunning(running, () => freeze([]), listRings),
+      defaultId: whileRunning(running, () => null, defaultRingId),
+      add: awaitingWhileRunning(running, unloaded, (app, isRunning, ring) => addRing(app, isRunning, hosts.measureRing ?? measureRingPicture, ring)),
+      update: awaitingWhileRunning(running, unloaded, (app, isRunning, id, change) => updateRing(app, isRunning, hosts.measureRing ?? measureRingPicture, id, change)),
+      remove: awaitingWhileRunning(running, resolved, removeRing),
+      onChange: whileRunning(running, (): Remove => nothing, watchRings),
     }),
     statblocks: freeze({
       templates: whileRunning(running, (): readonly TemplateSummary[] => [], templateSummaries),
@@ -177,6 +222,7 @@ export function registerAtlasApi(plugin: Plugin & { api?: AtlasApi | undefined }
   const { app } = plugin;
   let running: App | null = app;
   const api = createAtlasApi(app, () => running, plugin.manifest.version, hosts);
+  const stopCompanionLooks = installCompanionLooks(portraitCompanionLooks);
   plugin.api = api;
   plugin.register(() => {
     running = null;
@@ -187,9 +233,12 @@ export function registerAtlasApi(plugin: Plugin & { api?: AtlasApi | undefined }
     appearanceSettings.clear();
     tokenOverlays.clear();
     tokenLooks.clear();
+    stopCompanionLooks();
+    tokenMenuItems.clear();
+    companions.clear();
+    for (const stop of [...ringWatches]) stop();
     bookProvider.clear();
     BookStore.release(app);
-    tokenMenuItems.clear();
     plugin.api = undefined;
     app.workspace.trigger(API_UNLOAD_EVENT, api);
   });

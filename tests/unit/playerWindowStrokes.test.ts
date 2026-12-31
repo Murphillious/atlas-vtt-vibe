@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LiveDrawing } from '../../src/app/annotations/madeDrawing';
 import { MAX_PLAYER_STROKE_POINTS, type DrawLook } from '../../src/app/online/protocol/draw';
-import { isTableStore } from '../../src/app/services/PlayerWindowDrags';
+import { isTableStore } from '../../src/app/services/tableStore';
 import { PlayerWindowStrokes, TABLE_AUTHOR } from '../../src/app/services/PlayerWindowStrokes';
 import { createViewAtlasStore, type ViewAtlasStore } from '../../src/app/storeFactory';
 import { getHistoryStore } from '../../src/app/stores/history';

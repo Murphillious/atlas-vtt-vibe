@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlayerFrameSource } from '../../src/app/services/PlayerFrameMirror';
-import { isTableStore } from '../../src/app/services/PlayerWindowDrags';
+import { isTableStore } from '../../src/app/services/tableStore';
 import { TablePointers } from '../../src/app/services/TablePointers';
 import { createViewAtlasStore, type ViewAtlasStore } from '../../src/app/storeFactory';
 import { getHistoryStore } from '../../src/app/stores/history';
@@ -37,8 +37,6 @@ function table(): Table {
   const source = frameSource({
     tableStore,
     getMapSize: () => ({ width: 2000, height: 2000 }),
-    // Players see both tokens, each within 35 pixels of its centre
-    playerTokenAt: (x, y) => Object.values(store.getState().objects.tokens).find((one) => Math.hypot(x - one.x, y - one.y) <= 35)?.id ?? null,
     // Players are shown one pin, at the ogre's place and another at (1500, 1500): a fingertip's reach around each
     playerPinAt: (x, y, reach) => [{ id: 'under-ogre', name: 'Cellar', x: 100, y: 100 }, { id: 'inn', name: 'The Cutlass', x: 1500, y: 1500 }].find((one) => Math.hypot(x - one.x, y - one.y) <= reach) ?? null,
   });
@@ -60,14 +58,14 @@ function table(): Table {
   };
   const pointers = new TablePointers({
     enabled: () => made.enabled,
+    // The window's mover takes both tokens, each within 35 pixels of its centre
+    takesToken: (at) => Object.values(store.getState().objects.tokens).some((one) => Math.hypot(at.x - one.x, at.y - one.y) <= 35),
     source: () => made.source,
     drawing: () => made.drawing || made.sketching,
     drawsOnly: () => made.sketching,
     shape: () => made.shape,
     eraser: () => (made.erased === null ? null : (at, reach) => void made.erased?.push({ ...at, reach })),
     look: () => ({ colour: '#086ddd', size: 'm' }),
-    setTimer: (run, ms) => setTimeout(run, ms) as unknown as number,
-    clearTimer: (timer) => clearTimeout(timer),
   });
   return Object.assign(made, { pointers });
 }
@@ -80,12 +78,15 @@ describe('pointers on the players\' picture', () => {
     vi.useRealTimers();
   });
 
-  it('move the token they came down on, and draw on the bare map only while the pencil is on', () => {
+  it('leave the token they came down on to the window\'s mover, and draw on the bare map only while the pencil is on', () => {
     const t = table();
-    expect(t.pointers.down(1, { x: 100, y: 100 }, 1)).toBe(true);
+    t.drawing = true;
+    expect(t.pointers.down(1, { x: 100, y: 100 }, 1)).toBe(false);
     t.pointers.move(1, [{ x: 200, y: 150 }, { x: 400, y: 300 }]);
-    t.pointers.up(1, { x: 400, y: 300 });
-    expect(t.place('ogre')).toEqual([400, 300]);
+    expect(t.pointers.up(1, { x: 400, y: 300 })).toBeNull();
+    expect(t.place('ogre')).toEqual([100, 100]);
+    expect(t.drawings()).toBe(0);
+    t.drawing = false;
 
     expect(t.pointers.down(2, { x: 1000, y: 1000 }, 1)).toBe(false);
     t.drawing = true;
@@ -93,7 +94,7 @@ describe('pointers on the players\' picture', () => {
     t.pointers.move(2, [{ x: 1100, y: 1050 }]);
     t.pointers.up(2, { x: 1100, y: 1050 });
     expect(t.drawings()).toBe(1);
-    expect(t.steps()).toBe(2);
+    expect(t.steps()).toBe(1);
   });
 
   it('draw wherever they come down while a battlemap is sketched: a token stays and a pin is not tapped', () => {
@@ -156,66 +157,60 @@ describe('pointers on the players\' picture', () => {
     expect(t.pointers.up(3, null)).toBeNull();
 
     // The token over a pin takes the finger, as it does anywhere
-    t.pointers.down(4, { x: 100, y: 100 }, 1);
+    expect(t.pointers.down(4, { x: 100, y: 100 }, 1)).toBe(false);
     expect(t.pointers.up(4, { x: 100, y: 100 })).toBeNull();
   });
 
-  it('act together: two fingers move two tokens while a third draws', () => {
+  it('act together: two fingers draw two lines while a third taps a pin', () => {
     const t = table();
     t.drawing = true;
-    t.pointers.down(1, { x: 100, y: 100 }, 1);
-    t.pointers.down(2, { x: 600, y: 100 }, 1);
-    t.pointers.down(3, { x: 1000, y: 1000 }, 1);
-    t.pointers.move(1, [{ x: 100, y: 400 }]);
-    t.pointers.move(2, [{ x: 600, y: 400 }]);
-    t.pointers.move(3, [{ x: 1200, y: 1200 }]);
-    for (const [pointer, at] of [[1, { x: 100, y: 400 }], [2, { x: 600, y: 400 }], [3, { x: 1200, y: 1200 }]] as const) t.pointers.up(pointer, at);
-    expect(t.place('ogre')).toEqual([100, 400]);
-    expect(t.place('bear')).toEqual([600, 400]);
-    expect(t.drawings()).toBe(1);
+    t.pointers.down(1, { x: 300, y: 400 }, 1);
+    t.pointers.down(2, { x: 1000, y: 1000 }, 1);
+    t.pointers.down(3, { x: 1500, y: 1500 }, 1);
+    t.pointers.move(1, [{ x: 300, y: 700 }]);
+    t.pointers.move(2, [{ x: 1200, y: 1200 }]);
+    expect(t.pointers.up(3, { x: 1500, y: 1500 })).toMatchObject({ id: 'inn' });
+    t.pointers.up(1, { x: 300, y: 700 });
+    t.pointers.up(2, { x: 1200, y: 1200 });
+    expect(t.drawings()).toBe(2);
   });
 
   it('take a tap for a tap, by the glass it was made on, however far that is on the map', () => {
     const t = table();
-    t.drawing = true;
     // Zoomed far out: one pixel of glass is 20 of the map, so 40 map pixels are two of the glass
-    t.pointers.down(1, { x: 100, y: 100 }, 20);
-    t.pointers.move(1, [{ x: 140, y: 100 }]);
-    t.pointers.up(1, { x: 140, y: 100 });
-    expect(t.place('ogre')).toEqual([100, 100]);
+    t.pointers.down(1, { x: 1500, y: 1500 }, 20);
+    t.pointers.move(1, [{ x: 1540, y: 1500 }]);
+    expect(t.pointers.up(1, { x: 1540, y: 1500 })).toMatchObject({ id: 'inn' });
     // Zoomed in: the same 40 map pixels are a drag
-    t.pointers.down(1, { x: 100, y: 100 }, 0.5);
-    t.pointers.move(1, [{ x: 140, y: 100 }]);
-    t.pointers.up(1, { x: 140, y: 100 });
-    expect(t.place('ogre')).toEqual([140, 100]);
-    expect(t.steps()).toBe(1);
+    t.pointers.down(1, { x: 1500, y: 1500 }, 0.5);
+    t.pointers.move(1, [{ x: 1540, y: 1500 }]);
+    expect(t.pointers.up(1, { x: 1540, y: 1500 })).toBeNull();
+    expect(t.steps()).toBe(0);
   });
 
-  it('put a token back and leave no line when they are lost, all of them or only some', () => {
+  it('leave no line when they are lost, all of them or only some', () => {
     const t = table();
     t.drawing = true;
-    t.pointers.down(1, { x: 100, y: 100 }, 1);
-    t.pointers.down(1_000_001, { x: 600, y: 100 }, 1);
+    t.pointers.down(1, { x: 300, y: 400 }, 1);
+    t.pointers.down(1_000_001, { x: 600, y: 400 }, 1);
     t.pointers.down(1_000_002, { x: 1000, y: 1000 }, 1);
-    t.pointers.move(1, [{ x: 100, y: 400 }]);
-    t.pointers.move(1_000_001, [{ x: 600, y: 400 }]);
+    t.pointers.move(1, [{ x: 300, y: 700 }]);
+    t.pointers.move(1_000_001, [{ x: 600, y: 700 }]);
     t.pointers.move(1_000_002, [{ x: 1200, y: 1200 }]);
     // A stream ended: its fingers are lost, the window's own goes on
     t.pointers.cancelAll((pointer) => pointer >= 1_000_000);
-    expect(t.place('bear')).toEqual([600, 100]);
+    expect(t.pointers.holds(1_000_001)).toBe(false);
     expect(t.pointers.holds(1)).toBe(true);
     t.pointers.up(1, null);
-    expect(t.place('ogre')).toEqual([100, 100]);
     expect(t.drawings()).toBe(0);
     expect(t.steps()).toBe(0);
   });
 
-  it('follow the setting and the pencil: off, what they held goes back', () => {
+  it('follow the setting and the pencil: off, what they held is let go', () => {
     const t = table();
     t.drawing = true;
-    t.pointers.down(1, { x: 100, y: 100 }, 1);
+    t.pointers.down(1, { x: 1500, y: 1500 }, 1);
     t.pointers.down(2, { x: 1000, y: 1000 }, 1);
-    t.pointers.move(1, [{ x: 100, y: 400 }]);
     t.pointers.move(2, [{ x: 1200, y: 1200 }]);
     t.drawing = false;
     t.pointers.refresh();
@@ -223,8 +218,8 @@ describe('pointers on the players\' picture', () => {
     expect(t.pointers.holds(1)).toBe(true);
     t.enabled = false;
     t.pointers.refresh();
-    expect(t.place('ogre')).toEqual([100, 100]);
-    expect(t.pointers.down(3, { x: 100, y: 100 }, 1)).toBe(false);
+    expect(t.pointers.holds(1)).toBe(false);
+    expect(t.pointers.down(3, { x: 1500, y: 1500 }, 1)).toBe(false);
     expect(t.drawings()).toBe(0);
   });
 

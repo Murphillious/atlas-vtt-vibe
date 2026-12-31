@@ -106,13 +106,13 @@ export function PlayerViewSettingsPanel(): React.ReactElement {
           {hasPlayerWindow && (
             <>
               <h3 className="atlas-command-palette-panel-heading">{t('lpv.playerWindow')}</h3>
+              {switches.window.map(renderSwitch)}
               <SettingToggleRow
                 label={switches.view4k.label}
                 hint={t('lpv.view4kHint')}
                 value={switches.view4k.value}
                 onToggle={switches.view4k.onToggle}
               />
-              {renderSwitch(switches.touchMovesTokens)}
               {/* How the initiative list looks on the TV: online players' pages lay it out themselves */}
               {switches.initiativeLayout.map(renderSwitch)}
               {switches.initiative.map(renderSwitch)}

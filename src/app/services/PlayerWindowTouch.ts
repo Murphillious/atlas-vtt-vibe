@@ -5,15 +5,17 @@ import type { PlayerFrameSource } from './PlayerFrameMirror';
 import { TablePointers } from './TablePointers';
 import { playerWindowWorldPoint, type Point } from './playerWindowPoint';
 
-/** On the window's body while presses on it move tokens: its map takes them instead of moving the window. */
+/** On the window's body while presses on it are taken: its map takes them instead of moving the window. */
 export const PLAYER_WINDOW_TOUCH_CLASS = 'atlas-player-window--touch';
 /** On the body while no pointer has moved for a while: a finger the system takes for a mouse leaves no cursor lying on the table. */
 export const PLAYER_WINDOW_IDLE_CLASS = 'atlas-player-window--idle';
 const CURSOR_IDLE_MS = 2_000;
 
 export interface PlayerWindowTouchInputs {
-  /** Whether presses on the player window move tokens (the player view's setting). */
+  /** Whether presses on the player window are taken (the player view's setting, which lets tokens be moved on it). */
   enabled(): boolean;
+  /** Whether a press at a place on the map takes a token, which the window's mover then moves (`PlayerTokenMoves`). */
+  takesToken?(at: Point): boolean;
   /** The view whose scene the window shows. */
   source(): PlayerFrameSource | null;
   /** The frame players are shown of `source` live, or null while they see a held picture or none. */
@@ -38,10 +40,10 @@ type ClientPoint = Pick<PointerEvent, 'clientX' | 'clientY'>;
 /**
  * Presses on the player window's map, by a finger, a pen, or the mouse a system makes of either:
  * each is turned into its place on the map and handed to `pointers`, which decides what it does
- * (`TablePointers`: a token under it moves, the bare map takes a line while the pencil is on).
+ * (`TablePointers`: a pin under it is tapped, the bare map takes a line while the pencil is on).
+ * A press on a token is the mover's (`PlayerTokenMoves`), which hears the window's presses itself.
  * The window pans, zooms and selects nothing, which stay the GM's. A pointer that is lost, a
- * window that loses its focus and a picture that is held meanwhile put the token back and drop
- * the line.
+ * window that loses its focus and a picture that is held meanwhile drop the line.
  */
 export class PlayerWindowTouch {
   /** What the window's presses do; the same pointers take presses on a stream of the picture. */
@@ -68,8 +70,7 @@ export class PlayerWindowTouch {
       drawsOnly: () => inputs.drawsOnly?.() === true,
       shape: () => inputs.shape?.() ?? 'pen',
       eraser: () => inputs.eraser?.() ?? null,
-      setTimer: (run, ms) => win.setTimeout(run, ms),
-      clearTimer: (timer) => win.clearTimeout(timer),
+      takesToken: (at) => inputs.takesToken?.(at) === true,
     });
     this.body = canvas.ownerDocument.body;
     this.surfaces = [canvas, overlays];

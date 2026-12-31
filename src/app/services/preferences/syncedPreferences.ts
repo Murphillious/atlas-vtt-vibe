@@ -6,6 +6,7 @@ import type { ExperimentalFeatureId } from '../../experimental/experimentalFeatu
 import { readToolbarLayout, type StoredToolbarLayout } from '../../toolbar/toolbarLayout';
 import { readDungeonGeneratorSettings } from '../../dungeons/generatorSettings';
 import { readSharedSoundRoots } from '../../soundLibrary/soundRootsStore';
+import { IRON_RING_ID } from '../../tokenLooks/builtInRings';
 import { isRecord } from '../../utils/guards';
 import { readSoundSettings } from '../soundSettings';
 import { readTableTvSettings } from '../tableTvSettings';
@@ -31,6 +32,15 @@ export function withListed(list: readonly string[], id: string, listed: boolean)
   if (list.includes(id) === listed) return list;
   const others = list.filter((other) => other !== id);
   return listed ? [...others, id] : others;
+}
+
+/**
+ * What the player view shows; its fields are not checked. Atlas Vibe before 0.25 moved tokens on the player window by
+ * `touchMovesTokens`: where that is on and the GM has not chosen `playersMoveTokens` yet, tokens go on moving there.
+ */
+function readLocalPlayerView(stored: unknown): AtlasSettings['localPlayerView'] {
+  const read = { ...DEFAULT_SETTINGS.localPlayerView, ...(isRecord(stored) ? stored : {}) };
+  return read.playersMoveTokens === undefined && read.touchMovesTokens === true ? { ...read, playersMoveTokens: true } : read;
 }
 
 function readOnboarding(stored: unknown): AtlasSettings['onboarding'] {
@@ -97,6 +107,15 @@ export const SYNCED_PREFERENCES = {
   fogEdge: fields('synced', 'fogEdge', readFogEdge),
   /** When a dragged token shows how far it has moved: always, only while a fight runs, or never. */
   dragDistance: whole('synced', 'dragDistance', readDragDistance),
+  /**
+   * The ring tokens without a choice of their own wear: any ring's id, or null for none. An id the ring library
+   * lacks is kept (sync may bring its ring later); until then tokens wear iron.
+   */
+  tokenRing: whole('synced', 'tokenRing', (stored): string | null => (stored === null || (typeof stored === 'string' && stored !== '') ? stored : IRON_RING_ID)),
+  /** The default rings chosen last, the last of them first (null: no ring). Rings the library lacks are kept, as in `tokenRing`. */
+  recentRings: whole('synced', 'recentRings', (stored): readonly (string | null)[] => (
+    Array.isArray(stored) ? [...new Set(stored.filter((id): id is string | null => id === null || (typeof id === 'string' && id !== '')))] : []
+  )),
   /** The GM's tracker is a compact list without portraits. */
   initiativeCompact: flag('initiativeCompact', false),
   experimental,
@@ -108,8 +127,8 @@ export const SYNCED_PREFERENCES = {
   gmScreenKeys: { ...whole('synced', 'gmScreenKeys', (stored): GmScreenKeys => readGmScreenKeys(stored) ?? {}), onLoad: readGmScreenKeys },
   /** The dungeon generator's style, view and last tags. */
   dungeonGenerator: fields('synced', 'dungeonGenerator', readDungeonGeneratorSettings),
-  /** What the player view shows. Its fields are not checked: what is stored reads as it is. */
-  localPlayerView: fields('synced', 'localPlayerView', (stored): AtlasSettings['localPlayerView'] => ({ ...DEFAULT_SETTINGS.localPlayerView, ...(isRecord(stored) ? stored : {}) })),
+  /** What the player view shows (`readLocalPlayerView`). */
+  localPlayerView: fields('synced', 'localPlayerView', readLocalPlayerView),
   /** The player view on a TV lying on the table (TrueScale). */
   tableTv: fields('synced', 'tableTv', readTableTvSettings),
 };

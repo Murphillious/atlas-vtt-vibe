@@ -53,7 +53,7 @@ export type StreamNote =
   | ({ readonly t: 'sketch' } & SketchBoard);
 
 /** The parts of what players see over the map that the page shows, in the order they lie in their layer. */
-export const OVERLAY_PARTS = ['widgets', 'initiative', 'dice'] as const;
+export const OVERLAY_PARTS = ['widgets', 'initiative', 'dice', 'pause'] as const;
 export type OverlayPart = (typeof OVERLAY_PARTS)[number];
 
 /** The players' pencil as every screen that shows it draws it. */

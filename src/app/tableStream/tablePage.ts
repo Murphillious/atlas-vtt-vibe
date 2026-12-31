@@ -462,7 +462,7 @@ export function tablePageHtml(): string {
 <canvas width="16" height="9"></canvas>
 <video class="left" muted autoplay playsinline hidden></video>
 <video class="right" muted autoplay playsinline hidden></video>
-<div id="overlays" class="atlas-player-overlays"><div data-part="widgets"></div><div data-part="initiative"></div><div data-part="dice"></div></div>
+<div id="overlays" class="atlas-player-overlays"><div data-part="widgets"></div><div data-part="initiative"></div><div data-part="dice"></div><div data-part="pause"></div></div>
 <div id="glass"></div>
 <div id="pin-names"></div>
 <template id="pin-name"><div class="pin-name"><span></span></div></template>

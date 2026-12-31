@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { computeTokenPixelSize, resizedTokenSize, tokenDiameterInCells, tokenHandleScale, tokenSizeFromCreatureSize, tokenUIScale } from '../../src/app/pixi/token-renderer/tokenSizing';
+import { getTokenRingOuterDiameter } from '../../src/app/pixi/token-renderer/tokenRingMetrics';
+import { computeTokenPixelSize, computeTokenStrokeWidth, RESIZE_HANDLE_SIZE, resizedTokenSize, tokenDiameterInCells, tokenHandlePlace, tokenSizeFromCreatureSize } from '../../src/app/pixi/token-renderer/tokenSizing';
 import { TOKEN_SIZE_OPTIONS } from '../../src/app/pixi/token-renderer/tokenSizeOptions';
 
 describe('token size options', () => {
@@ -19,10 +20,11 @@ describe('token size options', () => {
     expect(tokenSizeFromCreatureSize(undefined)).toBeUndefined();
   });
 
-  it.each([35, 70, 140])('renders Small and Tiny at 75%% and 50%% of Medium on a %s px grid', (gridSize) => {
-    const medium = computeTokenPixelSize(gridSize, 1);
-    expect(computeTokenPixelSize(gridSize, 0.875)).toBe(medium * 0.75);
-    expect(computeTokenPixelSize(gridSize, 0.75)).toBe(medium * 0.5);
+  it.each([35, 70, 140])('fills its cells to their edge with its ring, at every size, on a %s px grid', (gridSize) => {
+    for (const { size } of [...TOKEN_SIZE_OPTIONS, { size: 5 }]) {
+      const ring = getTokenRingOuterDiameter(computeTokenPixelSize(gridSize, size), computeTokenStrokeWidth(gridSize));
+      expect(ring).toBe(gridSize * tokenDiameterInCells(size));
+    }
   });
 
   it('lets handles shrink through Small to Tiny, grow back, and retain the existing upper limit', () => {
@@ -38,14 +40,14 @@ describe('token size options', () => {
   });
 });
 
-describe('the scale of a token\'s handles', () => {
-  it('follows the token, whatever its size', () => {
-    for (const size of [0.75, 1, 2, 5, 16]) expect(tokenHandleScale(70, size)).toBe(tokenUIScale(computeTokenPixelSize(70, size)));
-  });
-
-  it('stops growing at a Huge creature\'s for a token on the floor, so a ship\'s handles do not cover its deck', () => {
-    expect(tokenHandleScale(70, 1, true)).toBe(tokenHandleScale(70, 1));
-    expect(tokenHandleScale(70, 2, true)).toBe(tokenHandleScale(70, 2));
-    expect(tokenHandleScale(70, 16, true)).toBe(tokenHandleScale(70, 2));
+describe('the handles of a token as large as a ship', () => {
+  it('stay a handle\'s size on screen, so a ship\'s handles do not cover its deck', () => {
+    const ship = computeTokenPixelSize(70, 16);
+    for (const zoom of [0.25, 1, 2]) {
+      const { scale, radius } = tokenHandlePlace(ship, ship / 2, zoom, 0);
+      expect(scale * RESIZE_HANDLE_SIZE * zoom).toBeLessThanOrEqual(38);
+      expect(scale * RESIZE_HANDLE_SIZE * zoom).toBeGreaterThanOrEqual(24);
+      expect(radius).toBeGreaterThanOrEqual(ship / 2);
+    }
   });
 });

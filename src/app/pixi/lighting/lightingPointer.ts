@@ -61,11 +61,13 @@ export function lightingPointerLayers({ lights, editor, modes, doors, wallMenu, 
         if (!ctrl) editor.walls.clearSelection();
         return true;
       }
-      // In rooms mode a door's badge still opens and closes it: the doors are placed there.
+      // In rooms mode a door's badge still opens and closes it: the doors are placed there. With the mode's Move a wall pressed there, on its line or its end, holds its room whole.
       if (modes.rooms.active && doorClick(x, y)) return true;
-      if (wallsInRooms({ x, y }) && !e.shiftKey) return editor.pointerDown({ x, y }, false, ctrl, e.altKey);
+      if (wallsInRooms({ x, y }) && !e.shiftKey) return editor.pointerDown({ x, y }, false, ctrl, e.altKey, editor.movesRooms);
       // A press beside the walls lets go of the walls selected, as in the walls mode.
       if (roomsAtRest() && !ctrl) editor.walls.clearSelection();
+      // Move draws no room: a press beside the walls only lets go of them.
+      if (roomsAtRest() && editor.movesRooms) return true;
       return modes.active ? modes.pointerDown({ x, y }, e) : editor.pointerDown({ x, y }, e.shiftKey, ctrl, e.altKey);
     },
     pointerMove: (x, y, e) => {
@@ -83,6 +85,7 @@ export function lightingPointerLayers({ lights, editor, modes, doors, wallMenu, 
       if (menuShown()) wallMenu(x, y, screenX, screenY);
     },
     cursorAt: (x, y) => {
+      if (roomsAtRest() && editor.movesRooms) return editor.takesPress({ x, y }) ? 'move' : 'default';
       if (!modes.active || editor.busy || wallsInRooms({ x, y })) return editor.cursorAt({ x, y });
       return modes.cursorAt({ x, y });
     },

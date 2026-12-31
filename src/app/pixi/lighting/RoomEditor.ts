@@ -155,7 +155,7 @@ export class RoomEditor {
       this.watchPointer(true);
     } else {
       // A bucket is dragged like a brush: it pours from every point of the path on release, and carves the brush's trail too.
-      this.stroke.mode = roomTool.shape === 'bucket' ? 'brush' : roomTool.shape;
+      this.stroke.mode = roomTool.shape === 'bucket' || roomTool.shape === 'move' ? 'brush' : roomTool.shape;
       this.stroke.brushRadius = roomSizesOf(this.deps.store.getState()).brushSize;
       this.stroke.begin(at);
       this.brush.begin(at);

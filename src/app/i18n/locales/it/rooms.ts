@@ -12,6 +12,8 @@ export const rooms: Translation = {
   'rooms.brushSize': 'Dimensione del pennello',
   'rooms.bucket': 'Secchio',
   'rooms.bucketTip': 'Fai clic o trascina dentro una stanza per scavarne il pavimento fino ai muri disegnati',
+  'rooms.move': 'Sposta',
+  'rooms.moveTip': 'Sposta una stanza: premi il suo muro e trascina. Tutti i muri tracciati con esso si spostano',
   'rooms.bucketRadius': 'Raggio del secchio',
   'rooms.bucketSensitivity': 'Sensibilità dei bordi',
   'rooms.stabilize': 'Stabilizzazione',

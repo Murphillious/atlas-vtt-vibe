@@ -129,6 +129,14 @@ describe('moving walls as a whole', () => {
     editor.pointerUp();
   });
 
+  it('moves the walls whole from a wall\'s end where the press says so, as the rooms mode\'s Move does', () => {
+    const { editor, store, wall } = setup();
+    editor.pointerDown({ x: 100, y: 100 }, false, false, false, true);
+    editor.pointerMove({ x: 150, y: 140 }, true);
+    editor.pointerUp();
+    expect(ends(wallOf(store, wall))).toEqual([{ x: 150, y: 140 }, { x: 350, y: 140 }]);
+  });
+
   it('opens a door clicked plainly instead of holding it', () => {
     const { editor, store } = setup();
     const door = store.getState().addObject('walls', { type: 'door', p1: { x: 100, y: 400 }, p2: { x: 170, y: 400 }, closed: true });

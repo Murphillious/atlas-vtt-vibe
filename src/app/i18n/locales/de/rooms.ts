@@ -12,6 +12,8 @@ export const rooms: Translation = {
   'rooms.brushSize': 'Pinselgröße',
   'rooms.bucket': 'Eimer',
   'rooms.bucketTip': 'Klicke oder ziehe in einen Raum, um seinen Boden bis zu den gezeichneten Wänden auszuhöhlen',
+  'rooms.move': 'Verschieben',
+  'rooms.moveTip': 'Raum verschieben: Wand drücken und ziehen. Alle mit ihr gezeichneten Wände wandern mit',
   'rooms.bucketRadius': 'Eimerradius',
   'rooms.bucketSensitivity': 'Kantenempfindlichkeit',
   'rooms.stabilize': 'Stabilisierung',

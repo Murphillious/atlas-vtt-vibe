@@ -12,6 +12,8 @@ export const rooms: Translation = {
   'rooms.brushSize': 'Tamaño del pincel',
   'rooms.bucket': 'Cubo',
   'rooms.bucketTip': 'Haz clic o arrastra dentro de una sala para excavar su suelo hasta los muros dibujados',
+  'rooms.move': 'Mover',
+  'rooms.moveTip': 'Mueve una sala: pulsa su muro y arrastra. Todos los muros trazados con él se mueven también',
   'rooms.bucketRadius': 'Radio del cubo',
   'rooms.bucketSensitivity': 'Sensibilidad de bordes',
   'rooms.stabilize': 'Estabilización',

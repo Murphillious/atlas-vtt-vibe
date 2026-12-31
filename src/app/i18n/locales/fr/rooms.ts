@@ -12,6 +12,8 @@ export const rooms: Translation = {
   'rooms.brushSize': 'Taille du pinceau',
   'rooms.bucket': 'Seau',
   'rooms.bucketTip': 'Cliquez ou faites glisser dans une salle pour creuser son sol jusqu\'aux murs dessinés',
+  'rooms.move': 'Déplacer',
+  'rooms.moveTip': 'Déplacer une salle : appuyez sur son mur et faites glisser. Tous les murs tracés avec lui suivent',
   'rooms.bucketRadius': 'Rayon du seau',
   'rooms.bucketSensitivity': 'Sensibilité des bords',
   'rooms.stabilize': 'Stabilisation',

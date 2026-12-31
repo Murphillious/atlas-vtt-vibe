@@ -13,6 +13,8 @@ export const rooms = {
   'rooms.brushSize': 'Brush size',
   'rooms.bucket': 'Bucket',
   'rooms.bucketTip': 'Click or drag inside a room to carve its floor up to the drawn walls',
+  'rooms.move': 'Move',
+  'rooms.moveTip': 'Move a room: press its wall and drag. Every wall drawn with it moves along',
   'rooms.bucketRadius': 'Bucket radius',
   'rooms.bucketSensitivity': 'Edge sensitivity',
   'rooms.stabilize': 'Stabilization',

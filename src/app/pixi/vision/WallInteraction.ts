@@ -56,16 +56,16 @@ export class WallInteraction {
     });
   }
 
-  /** Handle pointer down. Returns true if something was hit. */
-  handlePointerDown(worldX: number, worldY: number, addToSelection: boolean = false): boolean {
+  /** Handle pointer down. Returns true if something was hit. With `whole` (rooms mode) a wall's end is held like its line: the room moves, no joint. */
+  handlePointerDown(worldX: number, worldY: number, addToSelection: boolean = false, whole: boolean = false): boolean {
     const vertexHit = this.wallRenderer.hitTestVertices(worldX, worldY);
-    if (vertexHit) {
+    if (vertexHit && !whole) {
       this.selectWallChain(vertexHit.wallId, addToSelection);
       this.holdJoint(vertexHit.wallId, vertexHit.vertex, { x: worldX, y: worldY }, !addToSelection);
       return true;
     }
 
-    const wallId = this.wallRenderer.hitTestWalls(worldX, worldY);
+    const wallId = vertexHit?.wallId ?? this.wallRenderer.hitTestWalls(worldX, worldY);
     if (wallId) {
       this.selectWallChain(wallId, addToSelection);
       const wall = levelObjects(this.store.getState()).walls[wallId];

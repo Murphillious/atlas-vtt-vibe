@@ -8,8 +8,8 @@ import { clamp } from '../utils/math';
 export interface RoomToolOptions {
   /** A door is dragged across an opening; Alt makes it a secret door. */
   action: 'carve' | 'fill' | 'door';
-  /** The bucket pours over the map's art and takes the floor it finds up to the walls (`pourBucket`). */
-  shape: 'rectangle' | 'circle' | 'polygon' | 'lasso' | 'brush' | 'bucket';
+  /** The bucket pours over the map's art and takes the floor it finds up to the walls (`pourBucket`). `move` draws nothing: a pressed wall drags its room (`WallMove`). */
+  shape: 'rectangle' | 'circle' | 'polygon' | 'lasso' | 'brush' | 'bucket' | 'move';
   /** How readily the bucket stops at an edge (`BUCKET_SENSITIVITY`). */
   bucketSensitivity: number;
   /** Stabilization: a brush or bucket stroke trails on a rope twice the brush's size behind the pointer (`pulled`). Remembered on the device. */

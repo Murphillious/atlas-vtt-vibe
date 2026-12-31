@@ -12,6 +12,8 @@ export const rooms: Translation = {
   'rooms.brushSize': 'Размер кисти',
   'rooms.bucket': 'Ведро',
   'rooms.bucketTip': 'Щёлкните или проведите внутри комнаты, чтобы вырезать её пол до нарисованных стен',
+  'rooms.move': 'Переместить',
+  'rooms.moveTip': 'Переместите комнату: нажмите на её стену и тащите. Все стены, начерченные с ней, двигаются вместе',
   'rooms.bucketRadius': 'Радиус ведра',
   'rooms.bucketSensitivity': 'Чувствительность к краям',
   'rooms.stabilize': 'Стабилизация',

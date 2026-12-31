@@ -93,6 +93,26 @@ describe('the walls in the lighting tool\'s rooms mode', () => {
     expect(modes.pointerMove).toHaveBeenCalledTimes(1);
   });
 
+  it('moves a room whole with the mode\'s Move, from a wall\'s end too, and draws no room beside the walls', () => {
+    const { store, wall, modes, down, move, up, cursor } = setup('rooms');
+    store.getState().setRoomTool({ shape: 'move' });
+    expect(cursor(100, 100)).toBe('move');
+    expect(cursor(200, 101)).toBe('move');
+    expect(cursor(200, 300)).toBe('default');
+    expect(down(100, 100)).toBe(true);
+    move(150, 140, { altKey: true });
+    up();
+    expect(store.getState().objects.walls[wall]).toMatchObject({ p1: { x: 150, y: 140 }, p2: { x: 350, y: 140 } });
+    expect(down(500, 500)).toBe(true);
+    move(560, 560);
+    up();
+    expect(modes.pointerDown).not.toHaveBeenCalled();
+    expect(Object.keys(store.getState().objects.walls)).toHaveLength(1);
+    // While a door is drawn the shapes are inert, Move too: a wall's end is a joint again
+    store.getState().setRoomTool({ action: 'door' });
+    expect(cursor(150, 140)).toBe('grab');
+  });
+
   it('is busy while a wall\'s end is dragged, a chain is drawn or a room\'s shape is under way', () => {
     const { editor, rooms, down, move, up, busy } = setup('rooms');
     expect(busy()).toBe(false);

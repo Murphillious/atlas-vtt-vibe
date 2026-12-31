@@ -83,8 +83,8 @@ export class WallEditor {
     else this.stop();
   }
 
-  /** A wall's corner lands on a wall's end close by while the tool's Snap is on; Alt turns that around for the press. */
-  pointerDown(point: Point, shift: boolean, ctrl: boolean, altHeld: boolean = false): boolean {
+  /** A wall's corner lands on a wall's end close by while the tool's Snap is on; Alt turns that around for the press. With `whole` a pressed wall end holds its walls, not the joint. */
+  pointerDown(point: Point, shift: boolean, ctrl: boolean, altHeld: boolean = false, whole: boolean = false): boolean {
     if (!this.shown) return false;
     const alt = this.placesFreely(altHeld);
     if (this.doors.active) {
@@ -111,7 +111,7 @@ export class WallEditor {
       }
     }
     // Without Shift (or with Ctrl to multi-select), existing walls take the click
-    if ((!shift || ctrl) && this.walls.handlePointerDown(point.x, point.y, ctrl)) {
+    if ((!shift || ctrl) && this.walls.handlePointerDown(point.x, point.y, ctrl, whole)) {
       this.renderer.preview.clear();
       return true;
     }
@@ -198,6 +198,12 @@ export class WallEditor {
   /** A wall, a door or a wall's end lies at the point, or a door is being placed: a press there is the editor's in any mode of the tool. */
   takesPress(point: Point): boolean {
     return this.shown && (this.doors.active || this.renderer.hitTestVertices(point.x, point.y) !== null || this.renderer.hitTestWalls(point.x, point.y) !== null);
+  }
+
+  /** The rooms mode's Move is chosen, and no door is being drawn: a pressed wall, on its line or its end, drags its room. */
+  get movesRooms(): boolean {
+    const { shape, action } = this.store.getState().roomTool;
+    return shape === 'move' && action !== 'door';
   }
 
   /** A wall's end or the selected walls are held, or a door is being placed: the pointer's moves are the editor's. */

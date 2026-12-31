@@ -124,7 +124,7 @@ describe('LightingToolBar', () => {
     expect(names(modesBar())).toEqual(MODES_BAR);
     // The tool opens on rooms, the first of its modes; single walls come second.
     expect(store.getState().lightingTool.mode).toBe('rooms');
-    expect(names(toolsBar('Draw rooms'))).toEqual(['Carve', 'Fill in', 'Door', 'Rectangle', 'Circle', 'Points', 'Lasso', 'Brush', 'Bucket', 'More']);
+    expect(names(toolsBar('Draw rooms'))).toEqual(['Carve', 'Fill in', 'Door', 'Rectangle', 'Circle', 'Points', 'Lasso', 'Brush', 'Bucket', 'Move', 'More']);
     fireEvent.click(button('Draw walls'));
     expect(names(await toolsOf('Draw walls'))).toEqual(['Point to point', 'Freehand']);
     expect(names(modesBar())).toEqual(MODES_BAR);
@@ -185,7 +185,7 @@ describe('LightingToolBar', () => {
     fireEvent.click(button('Points'));
     expect(store.getState().roomTool.shape).toBe('polygon');
     fireEvent.click(button('Door'));
-    for (const shape of ['Rectangle', 'Circle', 'Points', 'Lasso', 'Brush', 'Bucket']) expect(inert(shape)).toBe(true);
+    for (const shape of ['Rectangle', 'Circle', 'Points', 'Lasso', 'Brush', 'Bucket', 'Move']) expect(inert(shape)).toBe(true);
     fireEvent.click(button('Lasso'));
     expect(store.getState().roomTool.shape).toBe('polygon');
     // Groups are set apart by space, never a line.

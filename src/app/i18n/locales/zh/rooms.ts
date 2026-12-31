@@ -12,6 +12,8 @@ export const rooms: Translation = {
   'rooms.brushSize': '画笔大小',
   'rooms.bucket': '油漆桶',
   'rooms.bucketTip': '在房间内点击或拖动，把地面挖到所画的墙为止',
+  'rooms.move': '移动',
+  'rooms.moveTip': '移动房间：按住它的墙并拖动。与它一起绘制的墙都会随之移动',
   'rooms.bucketRadius': '油漆桶半径',
   'rooms.bucketSensitivity': '边缘灵敏度',
   'rooms.stabilize': '防抖',

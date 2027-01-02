@@ -345,7 +345,7 @@ export class TokenRenderer {
       (id) => this.tokenSprites[id]?.visible ?? false,
       (fightRuns) => table || showsDragDistance(SettingsService.forApp(this.obsApp)?.get('dragDistance') ?? DEFAULT_DRAG_DISTANCE, fightRuns),
       movement, !table,
-    ), this.store);
+    ), this.store, (token) => movement.prepare([token]));
     this.interactionController.setDragRuler(this.dragRuler.gm);
     this.interactionController.setTokenMovement(movement);
 

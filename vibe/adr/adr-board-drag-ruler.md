@@ -31,6 +31,10 @@ and the DM will often use the touch screen to move tokens."
    diagonal rule, difficult terrain, movement steps).
 2. It is drawn on the map itself, so the board and the GM's view both show it.
 3. Several tokens dragged at once each have a ruler of their own.
+5. It reads the token's speed as the GM's drag does, so the line changes colour where the move
+   passes into the next step (in D&D 5e: Move up to the speed, Dash up to twice it). It never
+   stops the token. A token with a statblock has its speed read when the drag takes it: the GM's
+   drag asks for it, and nothing did for a finger's (found on the board, 2027-01-02).
 4. It is always drawn. The GM's setting for drag distances ("always", "in fights", "never")
    governs the GM's own drags only.
 

@@ -10,6 +10,7 @@ import type { StoreApi } from 'zustand';
 import type { Point } from '../../grid/hexGeometry';
 import { windowDragWays } from '../../playerMoves/heldOnWindow';
 import type { ViewAtlasState } from '../../storeFactory';
+import type { TokenEntity } from '../../types';
 import type { HistoryHost } from '../../stores/history';
 import type { LayerVisibility } from '../playerSafeFrame';
 import type { DragRuler, DragRulerPath } from './DragRuler';
@@ -28,10 +29,13 @@ export class TokenDragRulers {
   private readonly table: TableDragRulers;
   private stopFollowing: (() => void) | null;
 
-  /** `makeRuler(table)` makes a ruler of the map: the GM's own, or one of a token dragged on the player window. */
-  constructor(makeRuler: (table: boolean) => DragRuler, store: RulerStore) {
+  /**
+   * `makeRuler(table)` makes a ruler of the map: the GM's own, or one of a token dragged on the player window.
+   * `prepare` has the speed of a token read that the window's drag has taken (`TokenMovement.prepare`).
+   */
+  constructor(makeRuler: (table: boolean) => DragRuler, store: RulerStore, prepare?: (token: TokenEntity) => void) {
     this.gm = makeRuler(false);
-    this.table = new TableDragRulers(() => makeRuler(true), store);
+    this.table = new TableDragRulers(() => makeRuler(true), store, prepare);
     const follow = (): void => {
       if (this.stopFollowing) this.table.show(tableDragStarts(windowDragWays(store)));
     };

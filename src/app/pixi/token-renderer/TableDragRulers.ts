@@ -9,6 +9,7 @@ import type { StoreApi } from 'zustand';
 import type { Point } from '../../grid/hexGeometry';
 import { levelObjects } from '../../levels/levelObjects';
 import type { ViewAtlasState } from '../../storeFactory';
+import type { TokenEntity } from '../../types';
 import { mapTokens } from '../../tokens/offMap';
 import type { LayerVisibility } from '../playerSafeFrame';
 import type { DragRuler } from './DragRuler';
@@ -25,7 +26,15 @@ const samePlace = (a: Point, b: Point): boolean => a.x === b.x && a.y === b.y;
 export class TableDragRulers {
   private readonly shown = new Map<string, Shown>();
 
-  constructor(private readonly makeRuler: () => DragRuler, private readonly store: Pick<StoreApi<ViewAtlasState>, 'getState'>) {}
+  constructor(
+    private readonly makeRuler: () => DragRuler,
+    private readonly store: Pick<StoreApi<ViewAtlasState>, 'getState'>,
+    /**
+     * Has the speed of a token read that a drag on the window has taken. The GM's own drag asks for it when it
+     * starts; nothing asks for a finger's, so a token with a statblock was measured without its speed's steps.
+     */
+    private readonly prepare: (token: TokenEntity) => void = () => undefined,
+  ) {}
 
   /** The drags under way: where each token was taken from, by token id. A token missing from them, or from the map, has no ruler. */
   show(starts: ReadonlyMap<string, Point>): void {
@@ -39,7 +48,7 @@ export class TableDragRulers {
     for (const [tokenId, start] of starts) {
       const token = tokens[tokenId];
       if (token === undefined) continue;
-      const shown = this.shown.get(tokenId) ?? this.begin(tokenId, start);
+      const shown = this.shown.get(tokenId) ?? this.begin(token, start);
       if (shown.at !== null && samePlace(shown.at, token)) continue;
       shown.at = { x: token.x, y: token.y };
       shown.ruler.update(shown.at);
@@ -66,10 +75,11 @@ export class TableDragRulers {
     this.shown.clear();
   }
 
-  private begin(tokenId: string, start: Point): Shown {
+  private begin(token: TokenEntity, start: Point): Shown {
+    this.prepare(token);
     const shown: Shown = { ruler: this.makeRuler(), start: { x: start.x, y: start.y }, at: null };
-    shown.ruler.begin(tokenId, start);
-    this.shown.set(tokenId, shown);
+    shown.ruler.begin(token.id, start);
+    this.shown.set(token.id, shown);
     return shown;
   }
 }

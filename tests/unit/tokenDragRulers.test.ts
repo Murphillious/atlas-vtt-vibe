@@ -22,7 +22,7 @@ interface FakeView {
 }
 
 /** A map whose rulers follow the drags of a player window, with the GM's drag distances switched off. */
-function map(): { rulers: TokenDragRulers; views: FakeView[]; ways: Map<string, { x: number; y: number }[]>; move(id: string, col: number): void } {
+function map(): { rulers: TokenDragRulers; views: FakeView[]; prepared: string[]; ways: Map<string, { x: number; y: number }[]>; move(id: string, col: number): void } {
   const store = createViewAtlasStore(createInMemoryApp().app, `token-drag-rulers-${Math.random()}`);
   const state = store.getState();
   store.setState({ persistenceEnabled: false, mapLoaded: true, objects: { ...state.objects, tokens: { ogre: token('ogre', 0), bear: token('bear', 5) } } });
@@ -33,14 +33,15 @@ function map(): { rulers: TokenDragRulers; views: FakeView[]; ways: Map<string, 
   };
   const settings = { mode: 'metric', unitType: 'feet', unitDistance: 5, diagonalRule: 'equidistant', rangeBands: [] } as unknown as MeasurementSettings;
   const ways = new Map<string, { x: number; y: number }[]>();
+  const prepared: string[] = [];
   setWindowDrags(store, { draggerOf: (id) => (ways.has(id) ? 'finger' : undefined), ways: () => ways });
   const rulers = new TokenDragRulers((table) => {
     const view: FakeView = { table, draw: vi.fn(), destroy: vi.fn(), layers: [{ visible: true }] };
     views.push(view);
     // As the map makes them: the GM's own ruler goes by the setting (off here), the window's is always drawn
     return new DragRuler({ ...view, clear: vi.fn(), dissolve: vi.fn(), standFor: () => () => undefined } as unknown as DragRulerView, gridSystem as unknown as GridSystem, store, () => settings, () => true, () => table, null, !table);
-  }, store);
-  return { rulers, views, ways, move: (id, col) => store.getState().moveToken(id, center(col, 0).x, center(col, 0).y) };
+  }, store, (taken) => prepared.push(taken.id));
+  return { rulers, views, prepared, ways, move: (id, col) => store.getState().moveToken(id, center(col, 0).x, center(col, 0).y) };
 }
 
 const distance = (view: FakeView | undefined): unknown => view?.draw.mock.lastCall?.[1];
@@ -64,6 +65,14 @@ describe('the drag rulers of a map', () => {
     move('ogre', 2);
     move('bear', 9);
     expect(views.filter((view) => view.table).map(distance)).toEqual(['10ft', '20ft']);
+  });
+
+  it('have the speed of a token read once a drag on the window takes it, as the GM\'s own drag does', () => {
+    const { prepared, ways, move } = map();
+    ways.set('ogre', [center(0, 0)]);
+    move('ogre', 1);
+    move('ogre', 2);
+    expect(prepared).toEqual(['ogre']);
   });
 
   it('take the ruler away when the drag is over, also where it ends after its last write', async () => {

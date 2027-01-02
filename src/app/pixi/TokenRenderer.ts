@@ -42,6 +42,7 @@ import { InteractionController } from './token-renderer/InteractionController';
 import { tokenPointer } from './token-renderer/tokenPointer';
 import type { TokenPointer } from './pointer/mapLayers';
 import { DragRuler, type DragRulerPath } from './token-renderer/DragRuler';
+import { TokenDragRulers } from './token-renderer/TokenDragRulers';
 import { tokenMovement, type TokenMovement } from './token-renderer/tokenMovement';
 import { DragRulerView } from './token-renderer/DragRulerView';
 import { DEFAULT_DRAG_DISTANCE, showsDragDistance } from '../measure/dragDistance';
@@ -137,7 +138,7 @@ export class TokenRenderer {
   private interactionController: InteractionController;
   /** The tokens as the map's pointer asks them (`MapPointer`). */
   public readonly pointer: TokenPointer;
-  private dragRuler: DragRuler;
+  private dragRuler: TokenDragRulers;
   private readonly movement: TokenMovement;
   private syncService: SyncService;
   
@@ -337,16 +338,15 @@ export class TokenRenderer {
 
     const movement = tokenMovement(this.obsApp, this.collectionSync.movement, this.collectionSync.measurement);
     this.movement = movement;
-    this.dragRuler = new DragRuler(
+    // A drag on the player window always shows its distance, and has no keyboard for waypoints (V-20270102a)
+    this.dragRuler = new TokenDragRulers((table) => new DragRuler(
       new DragRulerView(this.viewport, this.tokenContainer, () => this.pile.floorCount),
-      this.gridSystem,
-      this.store,
-      this.collectionSync.measurement,
+      this.gridSystem, this.store, this.collectionSync.measurement,
       (id) => this.tokenSprites[id]?.visible ?? false,
-      (fightRuns) => showsDragDistance(SettingsService.forApp(this.obsApp)?.get('dragDistance') ?? DEFAULT_DRAG_DISTANCE, fightRuns),
-      movement,
-    );
-    this.interactionController.setDragRuler(this.dragRuler);
+      (fightRuns) => table || showsDragDistance(SettingsService.forApp(this.obsApp)?.get('dragDistance') ?? DEFAULT_DRAG_DISTANCE, fightRuns),
+      movement, !table,
+    ), this.store);
+    this.interactionController.setDragRuler(this.dragRuler.gm);
     this.interactionController.setTokenMovement(movement);
 
     // Initialize sync service
